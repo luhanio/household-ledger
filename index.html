@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Ledger">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Household Ledger</title>
-<meta name="claude:search" content="A private personal monthly income and expense tracker, one separate ledger per person, in Maldivian rufiyaa with a dashboard home page. Log income and spending by category, see a twelve-month income versus expense chart, savings rate and category breakdown. A utilities panel tracks electricity, water, waste, mobile and fibre internet bills with account numbers and history and can import bills from email. Like a household budget app or money manager.">
+<meta name="claude:search" content="A private personal monthly income and expense tracker, one separate PIN-locked ledger per person, in Maldivian rufiyaa with a dashboard home page. Log income and spending by category, see a twelve-month income versus expense chart, savings rate and category breakdown. A utilities panel tracks electricity, water, waste, mobile and fibre internet bills with account numbers and history and can import bills from email. Like a household budget app or money manager.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +49,13 @@ nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{padding:10px 14px;border-radius:6px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
 nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 .mon{display:flex;align-items:center;gap:6px}.mon input{width:auto}.mon .btn{padding:0 12px}
+.who{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.sites{margin:0 0 24px}.sites h3{margin:0 0 10px;font-size:17px}.sitebtns{display:flex;flex-wrap:wrap;gap:8px}.sitebtns a{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.lock{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;display:grid;place-items:center;padding:24px 16px}
+.lock[hidden]{display:none}.lockbox{width:min(420px,100%);display:grid;gap:14px}
+.lockbox h2{font-size:34px;margin:0}.lockbox .pf{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:0 16px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);font-weight:600;cursor:pointer;text-align:left}
+.lockbox .pf:hover{background:var(--soft)}.lockbox label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+.lockbox .err{color:var(--neg);font-size:14px;min-height:1.2em}.lockbox .lnk{background:none;border:0;color:var(--teal);font-weight:600;cursor:pointer;padding:8px 0;justify-self:start;min-height:36px}
 .note{background:var(--soft);border-bottom:1px solid var(--rule);font-size:14px;padding:8px 0}
 .note .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 </style>
@@ -57,6 +64,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
     <h1>Household ledger</h1>
     <nav aria-label="Sections"><a href="#dashboard">Dashboard</a><a href="#transactions">Transactions</a><a href="#utilities">Utilities</a></nav>
     <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
+    <div class="who" id="who" hidden><span id="whoName"></span><button class="btn" id="logout" type="button">Sign out</button></div>
   </div>
 </header>
 <div class="note" id="note" hidden><div class="wrap"><span id="noteTx"></span><button class="btn" id="clearSample" hidden>Clear sample and start</button></div></div>
@@ -147,12 +155,19 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 </style>
 <main class="wrap view" id="v-utilities" hidden>
   <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between"><h2 style="font-size:36px">Utilities</h2><button class="btn pri" id="updAll" type="button" hidden>Update all now</button></div>
-  <p class="mut" style="font-size:14px;margin:0 0 20px">Your ledger is private to you: anyone else who opens this page gets their own separate ledger, and nobody else sees your entries.</p>
+  <p class="mut" style="font-size:14px;margin:0 0 20px">Your ledger is private to you: everyone else has their own separate ledger, and nobody else sees your entries.</p>
   <div id="ownerOnly" hidden><div class="portals" id="portals"></div>
   <p class="mut" style="font-size:14px;margin:-16px 0 28px" id="portalNote">Updates run as a Claude task on your computer, reading each portal in the Claude desktop app's built-in browser, and also run on their own on the 20th of every month. Sign-ins made in your normal web browser don't count: if a portal says sign-in needed, sign in to it in the Claude desktop app's browser.</p></div>
+  <section class="sites"><h3>Provider websites</h3><div class="sitebtns">
+    <a class="btn" href="https://vashani.stelco.com.mv/" target="_blank" rel="noopener"><span class="dot" style="background:var(--el)"></span>STELCO</a>
+    <a class="btn" href="https://eportal.mwsc.com.mv/" target="_blank" rel="noopener"><span class="dot" style="background:var(--wa)"></span>MWSC</a>
+    <a class="btn" href="https://my.ooredoo.mv/" target="_blank" rel="noopener"><span class="dot" style="background:var(--oo)"></span>Ooredoo</a>
+    <a class="btn" href="https://myaccount.dhiraagu.com.mv/" target="_blank" rel="noopener"><span class="dot" style="background:var(--dh)"></span>Dhiraagu</a>
+    <a class="btn" href="https://online.wamco.com.mv/" target="_blank" rel="noopener"><span class="dot" style="background:var(--wm)"></span>WAMCO</a>
+  </div><p class="mut" style="font-size:13px;margin:6px 0 0">Opens each company's own sign-in page to check or pay bills. Sign in there with your account for that company.</p></section>
   <div class="conn">
     <div class="box cloud"><h3>Import bills from Gmail</h3><p class="mut">Finds STELCO (with WAMCO split out), MWSC, Ooredoo and Dhiraagu bill emails from the last year and reads the amounts, usage and due dates. Works for any provider that emails you e-bills.</p><button class="btn pri" id="gmailBtn" type="button">Import from Gmail</button><div class="status" id="gmailSt" aria-live="polite"></div></div>
-    <div class="box offline" hidden><h3>Back up and restore</h3><p class="mut">Your ledger is saved only in this browser on this device. Download a backup now and then, and use it to move to another phone or computer.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="bkDown" type="button">Download backup</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Restore from file<input type="file" id="bkUp" accept=".json,application/json" hidden></label></div><div class="status" id="bkSt" aria-live="polite"></div></div>
+    <div class="box offline" hidden><h3>Back up and restore</h3><p class="mut">Your ledger is saved only on this device, locked with your PIN. The backup file is not locked, so keep it somewhere private. Download a backup now and then, and use it to move to another phone or computer.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="bkDown" type="button">Download backup</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Restore from file<input type="file" id="bkUp" accept=".json,application/json" hidden></label></div><div class="status" id="bkSt" aria-live="polite"></div></div>
     <div class="box"><h3>Account and mobile numbers</h3><p class="mut">Used to match bill emails and texts to the right account or phone line.</p><div id="accts" style="display:grid;gap:8px"></div></div>
     <div class="box cloud"><h3>Paste a bill or SMS</h3><p class="mut">Paste the text of a bill notice, SMS or app screen and it is read into a bill.</p><textarea id="paste" placeholder="e.g. Your STELCO bill for Nov 2026 is MVR 1,184.50, due 25/12/2026. Usage 412 kWh."></textarea><button class="btn" id="pasteBtn" type="button">Read bill</button><div class="status" id="pasteSt" aria-live="polite"></div></div>
   </div>
@@ -169,6 +184,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
   <div class="scroll"><table class="stack" id="billTable"></table></div>
   <p class="mut" style="font-size:14px;margin-top:18px">Bills count as utility spending in their billing month. None of these providers offers a public data feed, so the app cannot sign in to their apps. Email import and pasted text are how bills get in.</p>
 </main>
+<div class="lock" id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle"><div class="lockbox" id="lockbox"></div></div>
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script>
@@ -208,7 +224,7 @@ let ACC={},S=makeSample(),sample=true,month=curM,txKind="out",editId=null,provF=
 /* ---------- storage ---------- */
 function note(t,showClear){$("#note").hidden=!t;$("#noteTx").textContent=t||"";$("#clearSample").hidden=!showClear}
 async function flush(){if(saving){pending=true;return}saving=true;
-  try{const body={tx:sample?[]:S.tx,bills:sample?[]:S.bills,applied:sample?[]:(S.applied||[]),accts:ACC,v:1};if(docRef)await docRef.set(body);else if(useLocal)localStorage.setItem("ledger.v1",JSON.stringify(body))}
+  try{const body={tx:sample?[]:S.tx,bills:sample?[]:S.bills,applied:sample?[]:(S.applied||[]),accts:ACC,v:1};if(docRef)await docRef.set(body);else if(useLocal&&CUR)await saveProfile(body)}
   catch(e){note(e&&e.code==="quota_exceeded"?"Storage is full. Delete old entries to keep saving.":"Couldn't save just now. Your changes stay on this screen; they'll retry on your next edit.")}
   saving=false;if(pending){pending=false;flush()}}
 let tmr;function save(){clearTimeout(tmr);tmr=setTimeout(flush,500)}
@@ -221,7 +237,7 @@ note("Sample figures shown so you can see it working. Your first entry replaces 
   if(db&&id){docRef=db.doc("data/users/"+id+"/ledger");let to=setTimeout(()=>note("Your saved data can't be reached yet. Showing what's on screen.",sample),10000);
     docRef.onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to);loaded=true}if(snap.exists){const d=snap.data();if(!saving&&!pending){if(d.accts)ACC={...d.accts};if((d.tx||[]).length||(d.bills||[]).length){S={tx:[...(d.tx||[])],bills:[...(d.bills||[])],applied:[...(d.applied||[])]};sample=false;note("")}render()}checkImports()}},
       e=>{clearTimeout(to);docRef=null;useLocal=true;loaded=true;note("Saving to this browser only: the ledger store isn't available here.",sample)});}
-  else{useLocal=true;loaded=true;try{const d=JSON.parse(localStorage.getItem("ledger.v1")||"null");if(d){if(d.accts)ACC={...d.accts};if((d.tx||[]).length||(d.bills||[]).length){S={tx:d.tx||[],bills:d.bills||[],applied:d.applied||[]};sample=false;note("Saved in this browser only.")}render()}}catch(e){}}})();
+  else{useLocal=true;loaded=true;showLock()}})();
 
 /* ---------- helpers ---------- */
 const inM=(m)=>S.tx.filter(t=>t.date.slice(0,7)===m);
@@ -339,13 +355,48 @@ $("#portals").onclick=e=>{const b=e.target.closest("[data-upd]");if(b)runUpdate(
 $("#updAll").onclick=()=>runUpdate(PORT.map(x=>x[0]));
 (async()=>{const u=await window.claude?.use("user").catch(()=>null);const own=u?await u.isOwner().catch(()=>false):false;if(!own)return;$("#ownerOnly").hidden=false;$("#updAll").hidden=false;const db=await window.claude?.use("db").catch(()=>null);if(!db)return;db.collection("status").onSnapshot(q=>{STAT={};q.docs.forEach(d=>{STAT[d.id]=d.data();delete pend[d.id]});renderPortals()},()=>{})})();
 
+/* ---------- sign-in (app and file versions) ---------- */
+let CUR=null,KEY=null,idleT=null;
+const PKEY="ledger.profiles",enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const getProfiles=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||"[]")}catch(e){return[]}};
+const setProfiles=a=>localStorage.setItem(PKEY,JSON.stringify(a));
+async function deriveKey(pin,salt){const base=await crypto.subtle.importKey("raw",enc.encode(pin),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function saveProfile(body){const k=KEY,id=CUR&&CUR.id;if(!k||!id)return;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,enc.encode(JSON.stringify(body)));localStorage.setItem("ledger.data."+id,JSON.stringify({iv:b64(iv),ct:b64(ct)}))}
+async function openProfile(p,pin){const key=await deriveKey(pin,unb64(p.salt));const raw=JSON.parse(localStorage.getItem("ledger.data."+p.id)||"null");
+  if(!raw)throw new Error("missing");const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(raw.iv)},key,unb64(raw.ct));return{key,data:JSON.parse(dec.decode(pt))}}
+function enterProfile(p,key,d){CUR=p;KEY=key;ACC=d.accts&&typeof d.accts==="object"?d.accts:{};
+  if((d.tx||[]).length||(d.bills||[]).length){S={tx:d.tx||[],bills:d.bills||[],applied:[]};sample=false;note("")}else{S=makeSample();sample=true;note("Sample figures shown so you can see it working. Your first entry replaces them.",true)}
+  $("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=p.name;month=curM;location.hash="#dashboard";render()}
+function lockNow(){if(tmr){clearTimeout(tmr);flush()}CUR=null;KEY=null;S=makeSample();sample=true;ACC={};$("#who").hidden=true;render();showLock()}
+function lockView(html,focus){$("#lockbox").innerHTML=html;$("#lock").hidden=false;if(focus)setTimeout(()=>$(focus)?.focus(),30)}
+function showLock(){const ps=getProfiles();if(!ps.length)return showCreate(true);
+  lockView(`<h2 id="lockTitle">Household ledger</h2><p class="mut" style="margin:0">Who's using the ledger?</p>${ps.map(p=>`<button class="pf" type="button" data-p="${esc(p.id)}"><span>${esc(p.name)}</span><span class="mut">Sign in ›</span></button>`).join("")}<button class="lnk" type="button" id="lkNew">+ Add a person</button><p class="mut" style="font-size:13px;margin:0">Each person's ledger is locked with their own PIN and saved only on this device.</p>`);
+  $("#lockbox").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>showPin(ps.find(p=>p.id===b.dataset.p)));$("#lkNew").onclick=()=>showCreate(false)}
+function showPin(p){lockView(`<h2 id="lockTitle">${esc(p.name)}</h2><form id="pinF" style="display:grid;gap:12px"><label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="12" required></label><div class="err" id="pinErr" aria-live="polite"></div><button class="btn pri" id="pinGo">Sign in</button></form><button class="lnk" type="button" id="lkBack">‹ Someone else</button><button class="lnk" type="button" id="lkDel" style="color:var(--neg)">Forgot PIN? Remove this person</button>`,"#pin");
+  $("#lkBack").onclick=showLock;$("#lkDel").onclick=()=>showRemove(p);
+  $("#pinF").onsubmit=async e=>{e.preventDefault();$("#pinGo").disabled=true;$("#pinErr").textContent="Checking…";
+    try{const r=await openProfile(p,$("#pin").value);enterProfile(p,r.key,r.data)}catch(_){$("#pinErr").textContent="That PIN isn't right. Try again.";$("#pin").value="";$("#pin").focus()}$("#pinGo").disabled=false}}
+function showRemove(p){lockView(`<h2 id="lockTitle">Remove ${esc(p.name)}?</h2><p style="margin:0">This deletes ${esc(p.name)}'s ledger from this device. It can't be undone. If you have a backup file, you can restore it into a new person afterwards.</p><label>Type REMOVE to confirm<input id="rmTxt" autocomplete="off"></label><button class="btn" id="rmGo" style="border-color:var(--neg);color:var(--neg)">Remove permanently</button><button class="lnk" type="button" id="lkBack">‹ Cancel</button>`,"#rmTxt");
+  $("#lkBack").onclick=()=>showPin(p);$("#rmGo").onclick=()=>{if($("#rmTxt").value.trim().toUpperCase()!=="REMOVE")return;localStorage.removeItem("ledger.data."+p.id);setProfiles(getProfiles().filter(x=>x.id!==p.id));showLock()}}
+function showCreate(first){lockView(`<h2 id="lockTitle">${first?"Welcome":"Add a person"}</h2><p class="mut" style="margin:0">${first?"Set up your ledger. ":""}Choose a name and a PIN of 4 to 12 digits. The PIN locks this person's ledger on this device.</p><form id="newF" style="display:grid;gap:12px"><label>Name<input id="nName" maxlength="30" autocomplete="nickname" required></label><label>PIN<input id="nPin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" autocomplete="new-password" required></label><label>PIN again<input id="nPin2" type="password" inputmode="numeric" autocomplete="new-password" required></label><div class="err" id="nErr" aria-live="polite"></div><button class="btn pri" id="nGo">Create and sign in</button></form><p class="mut" style="font-size:13px;margin:0">Nobody can recover a forgotten PIN, so download a backup now and then (Utilities page).</p>${first?"":`<button class="lnk" type="button" id="lkBack">‹ Back</button>`}`,"#nName");
+  if(!first)$("#lkBack").onclick=showLock;
+  $("#newF").onsubmit=async e=>{e.preventDefault();const name=$("#nName").value.trim(),pin=$("#nPin").value;
+    if(!name)return;if(!/^\d{4,12}$/.test(pin)){$("#nErr").textContent="Use 4 to 12 digits.";return}if(pin!==$("#nPin2").value){$("#nErr").textContent="The two PINs don't match.";return}
+    if(getProfiles().some(p=>p.name.toLowerCase()===name.toLowerCase())){$("#nErr").textContent="Someone with that name is already here.";return}
+    $("#nGo").disabled=true;$("#nErr").textContent="Setting up…";
+    const salt=crypto.getRandomValues(new Uint8Array(16)),p={id:uid()+uid(),name,salt:b64(salt)};KEY=await deriveKey(pin,salt);CUR=p;
+    let start={tx:[],bills:[],accts:{}};try{const old=JSON.parse(localStorage.getItem("ledger.v1")||"null");if(old&&first&&((old.tx||[]).length||(old.bills||[]).length)){start={tx:old.tx||[],bills:old.bills||[],accts:old.accts||{}};}}catch(_){}
+    await saveProfile(start);if(first)localStorage.removeItem("ledger.v1");setProfiles([...getProfiles(),p]);enterProfile(p,KEY,start)}}
+$("#logout").onclick=lockNow;
+document.addEventListener("visibilitychange",()=>{if(!CUR)return;if(document.hidden)idleT=setTimeout(lockNow,10*60*1000);else clearTimeout(idleT)});
+
 /* ---------- offline file ---------- */
 if(!window.claude){document.querySelectorAll(".cloud").forEach(e=>e.remove());$("#refresh").hidden=true;document.querySelectorAll(".offline").forEach(e=>e.hidden=false);
   $("#bkDown").onclick=()=>{const d=JSON.stringify({app:"household-ledger",v:1,saved:new Date().toISOString(),tx:sample?[]:S.tx,bills:sample?[]:S.bills,accts:ACC},null,1);
-    const fn="Household Ledger backup "+today+".json",file=new File([d],fn,{type:"application/json"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){navigator.share({files:[file],title:fn}).then(()=>$("#bkSt").textContent="Backup shared. Save it to Files, Drive or WhatsApp.").catch(()=>{});return}
-    const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=fn;document.body.appendChild(a);a.click();a.remove();$("#bkSt").textContent="Backup downloaded."};
-  $("#bkUp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx)||!Array.isArray(d.bills))throw 0;
+    const file=new File([d],"x.json",{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){const fn2="Household Ledger backup "+(CUR?CUR.name.replace(/[^\w ]/g,"")+" ":"")+today+".json";navigator.share({files:[new File([d],fn2,{type:"application/json"})],title:fn2}).then(()=>$("#bkSt").textContent="Backup shared. Save it to Files, Drive or WhatsApp.").catch(()=>{});return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d],{type:"application/json"}));a.download="Household Ledger backup "+(CUR?CUR.name.replace(/[^\w ]/g,"")+" ":"")+today+".json";document.body.appendChild(a);a.click();a.remove();$("#bkSt").textContent="Backup downloaded."};
+  $("#bkUp").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!CUR){$("#bkSt").textContent="Sign in first.";return}try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx)||!Array.isArray(d.bills))throw 0;
     S={tx:d.tx.filter(x=>x&&x.id&&x.date),bills:d.bills.filter(x=>x&&x.id&&x.period),applied:[]};ACC=d.accts&&typeof d.accts==="object"?d.accts:{};sample=false;note("Saved in this browser only.");save();render();$("#bkSt").textContent=`Restored ${S.tx.length} entries and ${S.bills.length} bills.`}
     catch(_){$("#bkSt").textContent="That file isn't a ledger backup."}e.target.value=""}}
 
