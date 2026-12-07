@@ -1,5 +1,5 @@
 // Household Ledger offline cache. Bump VERSION when files change.
-const VERSION = "ledger-v2";
+const VERSION = "ledger-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -19,7 +19,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   // Google Fonts: cache after first use.
-  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("supabase-js"))) {
     e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })));
   }
 });
