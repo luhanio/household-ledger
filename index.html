@@ -143,6 +143,10 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.chips button{min-height:40px;border:1px solid var(--rule);background:var(--bg);border-radius:99px;padding:0 14px;cursor:pointer;font-weight:600}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .status{font-size:14px;color:var(--mut)}
+.prev{display:grid;gap:8px;margin-top:4px}.prev .row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:end}
+.prev .row label{display:grid;gap:2px;font-size:12px;color:var(--mut);font-weight:600}.prev .row input,.prev .row select{min-height:40px;padding:6px 8px}
+.prev .warn{font-size:13px;color:var(--neg)}.prev .info{font-size:13px;color:var(--mut)}
+@media(max-width:600px){.prev .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>
 <style>
 .portals{border-top:1px solid var(--ink);margin-bottom:28px}
@@ -167,6 +171,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
   </div><p class="mut" style="font-size:13px;margin:6px 0 0">Opens each company's own sign-in page to check or pay bills. Sign in there with your account for that company.</p></section>
   <div class="conn">
     <div class="box cloud"><h3>Import bills from Gmail</h3><p class="mut">Finds STELCO (with WAMCO split out), MWSC, Ooredoo and Dhiraagu bill emails from the last year and reads the amounts, usage and due dates. Works for any provider that emails you e-bills.</p><button class="btn pri" id="gmailBtn" type="button">Import from Gmail</button><div class="status" id="gmailSt" aria-live="polite"></div></div>
+    <div class="box offline pastebox" hidden><h3>Add a bill from a message</h3><p class="mut">Copy the bill SMS or email from STELCO, MWSC, Ooredoo, Dhiraagu or WAMCO and paste it here. On Android you can also Share the SMS straight to Ledger.</p><textarea id="lpaste" placeholder="Paste the bill message here"></textarea><button class="btn pri" id="lpasteBtn" type="button">Read message</button><div id="lprev" aria-live="polite"></div></div>
     <div class="box offline" hidden><h3>Back up and restore</h3><p class="mut">Your ledger is saved only on this device, locked with your PIN. The backup file is not locked, so keep it somewhere private. Download a backup now and then, and use it to move to another phone or computer.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="bkDown" type="button">Download backup</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Restore from file<input type="file" id="bkUp" accept=".json,application/json" hidden></label></div><div class="status" id="bkSt" aria-live="polite"></div></div>
     <div class="box"><h3>Account and mobile numbers</h3><p class="mut">Used to match bill emails and texts to the right account or phone line.</p><div id="accts" style="display:grid;gap:8px"></div></div>
     <div class="box cloud"><h3>Paste a bill or SMS</h3><p class="mut">Paste the text of a bill notice, SMS or app screen and it is read into a bill.</p><textarea id="paste" placeholder="e.g. Your STELCO bill for Nov 2026 is MVR 1,184.50, due 25/12/2026. Usage 412 kWh."></textarea><button class="btn" id="pasteBtn" type="button">Read bill</button><div class="status" id="pasteSt" aria-live="polite"></div></div>
@@ -299,8 +304,8 @@ $("#copyCsv").onclick=async()=>{const r=txRows(),csv="date,type,category,note,am
 /* ---------- utilities ---------- */
 $("#bProv").innerHTML=Object.entries(P).map(([k,v])=>`<option value="${k}">${v.n} · ${v.k}</option>`).join("");
 $("#provChips").onclick=e=>{const b=e.target.closest("button");if(b){provF=b.dataset.p;renderUtil()}};
-function renderAccts(){const el=$("#accts");if(el.contains(document.activeElement))return;el.innerHTML=Object.entries(P).map(([k,v])=>`<label style="display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;gap:8px;font-weight:600;font-size:14px"><span><span class="dot" style="background:var(${v.c})"></span>${v.n}</span><input id="acct-${k}" data-k="${k}" maxlength="40" placeholder="${v.ph||"Account no."}" aria-label="${v.n} ${v.ph||"account number"}" value="${esc(ACC[k]||"")}"></label>`).join("")}
-$("#accts").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;const v=e.target.value.trim().replace(/[^\w\- &/,]/g,"").replace(/\s+/g," ");if(v)ACC[k]=v;else delete ACC[k];save();renderDash();toast(P[k].n+" account saved")});
+function renderAccts(){const el=$("#accts");if(el.contains(document.activeElement))return;el.innerHTML=`<label style="display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;gap:8px;font-weight:600;font-size:14px"><span>WAMCO fee in STELCO bill</span><input id="wfee" data-k="__wamco" type="number" min="0" step="0.01" placeholder="150" value="${esc(ACC.__wamco??"")}"></label>`+Object.entries(P).map(([k,v])=>`<label style="display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;gap:8px;font-weight:600;font-size:14px"><span><span class="dot" style="background:var(${v.c})"></span>${v.n}</span><input id="acct-${k}" data-k="${k}" maxlength="40" placeholder="${v.ph||"Account no."}" aria-label="${v.n} ${v.ph||"account number"}" value="${esc(ACC[k]||"")}"></label>`).join("")}
+$("#accts").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;if(k==="__wamco"){const v=e.target.value.trim();if(v==="")delete ACC.__wamco;else ACC.__wamco=String(Math.max(0,parseFloat(v)||0));save();toast("WAMCO fee saved");return}const v=e.target.value.trim().replace(/[^\w\- &/,]/g,"").replace(/\s+/g," ");if(v)ACC[k]=v;else delete ACC[k];save();renderDash();toast(P[k].n+" account saved")});
 function renderUtil(){renderAccts();renderPortals();$("#provChips").innerHTML=[["all","All providers"],...Object.entries(P).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${provF===k}">${k!=="all"?`<span class="dot" style="background:var(${P[k].c})"></span>`:""}${n}</button>`).join("");
   const r=S.bills.filter(b=>provF==="all"||b.prov===provF).sort((a,b)=>a.period===b.period?(a.prov<b.prov?-1:1):a.period<b.period?1:-1),tot=r.reduce((a,b)=>a+ +b.amount,0);
   $("#billTable").innerHTML=`<thead><tr><th>Month</th><th>Provider</th><th class="r">Usage</th><th class="r">Amount (MVR)</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${r.map(b=>{const p=P[b.prov]||{n:b.prov,u:"",c:"--mut"};return`<tr><td class="num">${mLabel(b.period)} ${esc(b.period.slice(0,4))}</td><td><span class="dot" style="background:var(${p.c})"></span>${esc(p.n)}${b.src==="gmail"?' <span class="pill">email</span>':""}</td><td class="r num">${b.usage&&p.u?esc(b.usage)+" "+p.u:"—"}</td><td class="r num">${fmt2(b.amount)}</td><td class="num">${esc(b.due||"—")}</td><td><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600">${b.paid?"Paid":"Due · mark paid"}</button></td><td class="r"><button class="ib" data-x="${esc(b.id)}">Delete</button></td></tr>`}).join("")||'<tr><td colspan="7" class="mut">No bills yet. Import from Gmail or add one above.</td></tr>'}</tbody><tfoot><tr><td colspan="3"><b>${r.length} bills</b></td><td class="r num"><b>${fmt2(tot)}</b></td><td colspan="3"></td></tr></tfoot>`}
@@ -310,6 +315,39 @@ $("#billTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(s
 let imports=[],impQ=null,loaded=false;
 function checkImports(){if(!loaded||!imports.length||saving||pending)return;const done=new Set(S.applied||[]),todo=imports.filter(d=>!done.has(d.id)&&(Array.isArray(d.bills)||d.accts));
   if(!todo.length)return;let n=0;for(const d of todo){if(d.accts&&typeof d.accts==="object")for(const[k,v]of Object.entries(d.accts))if(P[k]&&typeof v==="string"&&/^[\w\- &/,]{1,40}$/.test(v))ACC[k]=v;n+=upsertBills(d.bills||[],d.src||"import",true);S.applied=[...(S.applied||[]),d.id]}save();render();toast(n?`Imported ${n} bills from ${todo[0].label||"your account"}`:`Updated from ${todo[0].label||"your account"}`)}
+/* ---------- read bill messages (no internet needed) ---------- */
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function pMoney(t,labels){for(const l of labels){const m=t.match(new RegExp(l+"[^\\d]{0,25}?([\\d,]+(?:\\.\\d+)?)","i"));if(m)return parseFloat(m[1].replace(/,/g,""))}const m=t.match(/MVR\s*([\d,]+(?:\.\d+)?)/i)||t.match(/([\d,]+\.\d{2})\s*MVR/i);return m?parseFloat(m[1].replace(/,/g,"")):null}
+function pDate(str){let m=str.match(/(\d{1,2})[\s\-\/](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-\/,]+(\d{4})/i);if(m)return m[3]+"-"+pad(MON[m[2].toLowerCase()])+"-"+pad(m[1]);
+  m=str.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);if(m)return m[3]+"-"+pad(m[2])+"-"+pad(m[1]);m=str.match(/(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:""}
+function wamcoFee(){const v=parseFloat(ACC.__wamco);return isNaN(v)?150:v}
+function parseBillMsg(t){const T=t.replace(/\s+/g," ").trim(),L=T.toLowerCase(),out={bills:[],notes:[],acct:null,prov:null};
+  const prov=/stelco|pwr\.mv/.test(L)?"stelco":/dhiraagu/.test(L)?"dhiraagu":/ooredoo|ore\.do/.test(L)?"ooredoo":/mwsc|water and sewerage|water bill/.test(L)?"mwsc":/wamco|waste/.test(L)?"wamco":null;
+  out.prov=prov;if(!prov)return out;
+  const dueM=T.match(/due(?: date)?(?: on| by|:)?\s*([0-9]{1,2}[\s\-\/][A-Za-z]{3,9}[\s\-\/,]+\d{4}|[0-9]{1,2}[\/\-.][0-9]{1,2}[\/\-.]\d{4}|\d{4}-\d{2}-\d{2})/i);let due=dueM?pDate(dueM[1]):"";
+  let period=curM;const monM=L.match(/(?:month of|bill for|for the month)\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b\s*(\d{4})?/);
+  if(monM){const mo=MON[monM[1].slice(0,3)];let y=monM[2]?+monM[2]:due?+due.slice(0,4):+curM.slice(0,4);if(!monM[2]&&due&&mo>+due.slice(5,7))y--;period=y+"-"+pad(mo)}
+  else if(due){const d=due.slice(0,7);period=prov==="stelco"||prov==="mwsc"?addM(d,-1):d}
+  let amt=null;
+  if(prov==="stelco"){amt=pMoney(T,["Amount"]);const a=T.match(/Account\s*:?\s*([\w-]+)/i);if(a)out.acct=a[1]}
+  else if(prov==="dhiraagu"){amt=pMoney(T,["Bill Amount","Amount"]);const a=T.match(/Account Number\s*:?\s*([\w-]+)/i);if(a)out.acct=a[1];const tot=pMoney(T,["total unpaid amount is"]);if(tot&&amt&&tot>amt+0.01)out.notes.push(`Total unpaid on the account is MVR ${fmt2(tot)}, more than this bill: an earlier Dhiraagu bill may still be unpaid.`)}
+  else if(prov==="ooredoo"){amt=pMoney(T,["Total Outstanding","Total Due Amount","Bill Amount","Amount"]);if(/outstanding/i.test(T))out.notes.push("Ooredoo's message gives the total outstanding, which can include earlier unpaid bills. Change the amount if this month's bill was different.");if(!due)due=period+"-21"}
+  else{amt=pMoney(T,["Bill Amount","Amount Due","Total Amount","Amount","Total"]);const a=T.match(/(?:Account(?: No\.?| Number)?|Acc(?:ount)? ?#)\s*:?\s*([\w-]+)/i);if(a)out.acct=a[1]}
+  if(!(amt>0))return out;
+  if(!dueM&&prov==="stelco")out.notes.push("STELCO's message has no month or due date: it's set to this month. Change it if the bill is for another month.");
+  if(prov==="stelco"&&wamcoFee()>0&&amt>wamcoFee()){out.bills.push({provider:"stelco",period,amount:Math.round((amt-wamcoFee())*100)/100,due});out.bills.push({provider:"wamco",period,amount:wamcoFee(),due});out.notes.push(`WAMCO's MVR ${fmt2(wamcoFee())} waste fee is split out of the STELCO total.`)}
+  else out.bills.push({provider:prov,period,amount:amt,due});
+  const saved=(ACC[prov]||"").toLowerCase();if(out.acct&&saved&&!saved.includes(out.acct.toLowerCase()))out.notes.unshift(`This bill is for account ${out.acct}, not your saved ${P[prov].n} account ${ACC[prov]}. Check it's yours before saving.`);
+  return out}
+function showPreview(text){const box=$("#lprev");const r=parseBillMsg(text);
+  if(!r.prov){box.innerHTML='<p class="warn" style="margin:8px 0 0">Couldn\'t tell which company this is from. Add the bill with the form below.</p>';return}
+  if(!r.bills.length){box.innerHTML=`<p class="warn" style="margin:8px 0 0">Found a ${esc(P[r.prov].n)} message but no amount in it. Add the bill with the form below.</p>`;return}
+  box.innerHTML=`<div class="prev">${r.notes.map(n=>`<div class="${/not your saved|earlier .* unpaid/.test(n)?"warn":"info"}">${esc(n)}</div>`).join("")}${r.bills.map((b,i)=>`<div class="row" data-i="${i}"><label>Company<select data-f="provider">${Object.entries(P).map(([k,v])=>`<option value="${k}"${k===b.provider?" selected":""}>${v.n}</option>`).join("")}</select></label><label>Month<input type="month" data-f="period" value="${esc(b.period)}"></label><label>Amount (MVR)<input type="number" step="0.01" min="0" data-f="amount" value="${esc(b.amount)}"></label><label>Due<input type="date" data-f="due" value="${esc(b.due)}"></label></div>`).join("")}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" type="button" id="lSave">Save ${r.bills.length>1?r.bills.length+" bills":"bill"}</button><button class="btn" type="button" id="lCancel">Cancel</button></div></div>`;
+  if(r.acct&&!ACC[r.prov]){ACC[r.prov]=r.acct;save();renderAccts()}
+  $("#lCancel").onclick=()=>{box.innerHTML=""};
+  $("#lSave").onclick=()=>{const list=[...box.querySelectorAll(".row")].map(row=>{const o={paid:false};row.querySelectorAll("[data-f]").forEach(el=>o[el.dataset.f]=el.value);return o});const n=upsertBills(list,"sms");box.innerHTML=n?`<p class="info" style="color:var(--pos);margin:8px 0 0">Saved ${n} bill${n>1?"s":""}. You'll find ${n>1?"them":"it"} in the table below and on the dashboard.</p>`:'<p class="warn" style="margin:8px 0 0">Nothing saved: check the month and amount.</p>';if(n)$("#lpaste").value=""}}
+$("#lpasteBtn").onclick=()=>{const t=$("#lpaste").value.trim();if(t)showPreview(t)};
+
 function upsertBills(list,src,quiet){let n=0;(quiet?f=>{if(sample){S=empty();sample=false;note("")}f(S)}:mutate)(s=>{for(const b of list){const prov=String(b.provider||"").toLowerCase().replace(/[^a-z]/g,"");if(!P[prov]||!/^\d{4}-\d{2}$/.test(b.period||"")||!(+b.amount>0))continue;
   const rec={prov,period:b.period,amount:Math.round(+b.amount*100)/100,usage:b.usage>0?+b.usage:"",due:/^\d{4}-\d{2}-\d{2}$/.test(b.due||"")?b.due:"",paid:!!b.paid,src};
   const i=s.bills.findIndex(x=>x.prov===prov&&x.period===rec.period);if(i>=0)s.bills[i]={...s.bills[i],...rec};else s.bills.push({id:uid(),...rec});n++}});return n}
@@ -317,7 +355,7 @@ $("#billForm").onsubmit=e=>{e.preventDefault();const n=upsertBills([{provider:$(
   if(n){toast("Bill saved");$("#bAmt").value="";$("#bUse").value=""}};
 const ASK=()=>`Extract utility bills from the text below. Providers also include wamco (waste collection): when a STELCO bill includes a WAMCO waste charge, output it as its own wamco bill for the same month and subtract it from the stelco amount. The household's own account and mobile numbers: ${Object.entries(ACC).map(([k,v])=>k+" "+v).join(", ")||"unknown"}; if a bill names a different account number for that provider, skip it. Providers: stelco (electricity), mwsc (water), ooredoo (mobile), dhiraagu (fibre internet), wamco (waste). Return a JSON array only, one object per distinct bill: {"provider":"stelco|mwsc|ooredoo|dhiraagu|wamco","period":"YYYY-MM (the month the usage/bill is for)","amount":number in MVR (total due),"usage":number or null (kWh, cubic metres or GB),"due":"YYYY-MM-DD" or null,"paid":true if it is a payment receipt, else false}. Skip promotions and anything that is not a bill or receipt. Today is ${today}. Return [] if none.`;
 async function readBills(text){const sm=await window.claude?.use("sample");if(!sm)throw{code:"no_sample"};const v=await sm.json(ASK()+"\n\n---\n"+text,{modelTier:"quick"});return Array.isArray(v)?v:(v?.bills||[])}
-$("#pasteBtn").onclick=async()=>{const t=$("#paste").value.trim(),st=$("#pasteSt");if(!t)return;st.textContent="Reading…";
+$("#pasteBtn").onclick=async()=>{const t=$("#paste").value.trim(),st=$("#pasteSt");if(!t)return;{const r=parseBillMsg(t);if(r.bills.length){const n=upsertBills(r.bills.map(b=>({...b,paid:false})),"paste");st.textContent=`Saved ${n} bill${n>1?"s":""} (${r.bills.map(b=>P[b.provider].n+" "+mLabel(b.period)+" MVR "+fmt2(b.amount)).join(", ")}). ${r.notes.join(" ")}`;if(n)$("#paste").value="";return}}st.textContent="Reading…";
   try{const n=upsertBills(await readBills(t.slice(0,6000)),"paste");st.textContent=n?`Saved ${n} bill${n>1?"s":""}.`:"No bill found in that text.";if(n)$("#paste").value=""}
   catch(e){st.textContent=e?.code==="no_sample"||e?.code==="not_granted"?"Reading text needs Claude, which isn't available in this view. Add the bill with the form below.":e?.code==="rate_limited"?"Too many requests; try again in a minute.":"Couldn't read that text. Add it with the form below."}};
 const GQ=()=>{const a=Object.values(ACC).flatMap(v=>String(v).split(/[^\w-]+/).filter(x=>x.length>=5)).map(v=>`"${v}"`);return`((stelco OR mwsc OR ooredoo OR dhiraagu) (bill OR invoice OR statement OR receipt OR payment)${a.length?" OR "+a.join(" OR "):""}) newer_than:1y`};
@@ -367,7 +405,7 @@ async function openProfile(p,pin){const key=await deriveKey(pin,unb64(p.salt));c
   if(!raw)throw new Error("missing");const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(raw.iv)},key,unb64(raw.ct));return{key,data:JSON.parse(dec.decode(pt))}}
 function enterProfile(p,key,d){CUR=p;KEY=key;ACC=d.accts&&typeof d.accts==="object"?d.accts:{};
   if((d.tx||[]).length||(d.bills||[]).length){S={tx:d.tx||[],bills:d.bills||[],applied:[]};sample=false;note("")}else{S=makeSample();sample=true;note("Sample figures shown so you can see it working. Your first entry replaces them.",true)}
-  $("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=p.name;month=curM;location.hash="#dashboard";render()}
+  $("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=p.name;month=curM;location.hash="#dashboard";render();setTimeout(takeShared,50)}
 function lockNow(){if(tmr){clearTimeout(tmr);flush()}CUR=null;KEY=null;S=makeSample();sample=true;ACC={};$("#who").hidden=true;render();showLock()}
 function lockView(html,focus){$("#lockbox").innerHTML=html;$("#lock").hidden=false;if(focus)setTimeout(()=>$(focus)?.focus(),30)}
 function showLock(){const ps=getProfiles();if(!ps.length)return showCreate(true);
@@ -390,6 +428,10 @@ function showCreate(first){lockView(`<h2 id="lockTitle">${first?"Welcome":"Add a
     await saveProfile(start);if(first)localStorage.removeItem("ledger.v1");setProfiles([...getProfiles(),p]);enterProfile(p,KEY,start)}}
 $("#logout").onclick=lockNow;
 document.addEventListener("visibilitychange",()=>{if(!CUR)return;if(document.hidden)idleT=setTimeout(lockNow,10*60*1000);else clearTimeout(idleT)});
+
+/* ---------- shared message (Android share to Ledger) ---------- */
+try{const q=new URLSearchParams(location.search),sh=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");if(sh){sessionStorage.setItem("ledger.shared",sh);history.replaceState(null,"",location.pathname+"#utilities")}}catch(_){}
+function takeShared(){try{const sh=sessionStorage.getItem("ledger.shared");if(sh&&$("#lpaste")){sessionStorage.removeItem("ledger.shared");location.hash="#utilities";$("#lpaste").value=sh;showPreview(sh);$("#lpaste").scrollIntoView({block:"center"})}}catch(_){}}
 
 /* ---------- offline file ---------- */
 if(!window.claude){document.querySelectorAll(".cloud").forEach(e=>e.remove());$("#refresh").hidden=true;document.querySelectorAll(".offline").forEach(e=>e.hidden=false);
