@@ -62,7 +62,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 <header>
   <div class="wrap hd">
     <h1>Household ledger</h1>
-    <nav aria-label="Sections"><a href="#dashboard">Dashboard</a><a href="#transactions">Transactions</a><a href="#items">Items</a><a href="#utilities">Utilities</a></nav>
+    <nav aria-label="Sections"><a href="#dashboard"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg><span>Dashboard</span></a><a href="#transactions"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span></a><a href="#items"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-2 13H5L3 7zM8 7a4 4 0 0 1 8 0"/></svg><span>Items</span></a><a href="#utilities"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Utilities</span></a></nav>
     <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
     <div class="who" id="who" hidden><span id="whoName"></span><button class="btn" id="logout" type="button">Sign out</button></div>
   </div>
@@ -123,7 +123,8 @@ td.r,th.r{text-align:right}
 </style>
 <main class="wrap view" id="v-transactions" hidden>
   <h2 style="font-size:36px">Transactions</h2>
-  <form class="form" id="txForm">
+  <button class="btn addtog" type="button" data-f="txForm" aria-expanded="false">+ Add expense or income</button>
+  <form class="form fold" id="txForm">
     <label>Type<div class="seg" id="txType"><button type="button" data-v="out" aria-pressed="true">Expense</button><button type="button" data-v="in" aria-pressed="false">Income</button></div></label>
     <label>Date<input type="date" id="txDate" required></label>
     <label>Amount (MVR)<input type="number" id="txAmt" min="0" step="0.01" inputmode="decimal" required></label>
@@ -132,13 +133,14 @@ td.r,th.r{text-align:right}
     <div style="display:flex;gap:8px"><button class="btn pri" id="txSave" style="flex:1">Add</button><button class="btn" type="button" id="txCancel" hidden>Cancel</button></div>
   </form>
   <div class="tools"><input id="q" type="search" placeholder="Search notes and categories" aria-label="Search"><select id="fType" aria-label="Filter type"><option value="">All types</option><option value="in">Income</option><option value="out">Expenses</option></select><select id="fScope" aria-label="Period"><option value="m">Selected month</option><option value="y">Last 12 months</option><option value="a">All time</option></select><button class="btn" id="copyCsv" type="button">Copy as CSV</button></div>
-  <div class="scroll"><table class="stack" id="txTable"></table></div>
+  <div class="scroll billwide"><table id="txTable"></table></div><ul class="blist txl" id="txList"></ul>
 </main>
 
 <main class="wrap view" id="v-items" hidden>
   <h2 style="font-size:36px">Items</h2>
-  <p class="mut" style="font-size:14px;margin:0 0 16px">Each line from a receipt or invoice. Use it to see which items and which kinds of things take most of your money. These details sit alongside your expenses and don't change the dashboard totals.</p>
-  <form class="form" id="itForm">
+  <p class="mut" style="font-size:14px;margin:0 0 16px">Every line from your receipts and invoices, so you can see what you spend the most on. These don't change your dashboard totals.</p>
+  <button class="btn addtog" type="button" data-f="itForm" aria-expanded="false">+ Add an item</button>
+  <form class="form fold" id="itForm">
     <label>Date<input type="date" id="itDate" required></label>
     <label>Shop<input id="itShop" maxlength="40" list="itShops" placeholder="e.g. Yuin Mart"></label>
     <label>Item<input id="itName" maxlength="60" list="itNames" required></label>
@@ -212,7 +214,8 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
     <div class="box"><h3>Account and mobile numbers</h3><p class="mut">Used to match bill emails and texts to the right account or phone line.</p><div id="accts" style="display:grid;gap:8px"></div></div>
     <div class="box cloud"><h3>Paste a bill or SMS</h3><p class="mut">Paste the text of a bill notice, SMS or app screen and it is read into a bill.</p><textarea id="paste" placeholder="e.g. Your STELCO bill for Nov 2026 is MVR 1,184.50, due 25/12/2026. Usage 412 kWh."></textarea><button class="btn" id="pasteBtn" type="button">Read bill</button><div class="status" id="pasteSt" aria-live="polite"></div></div>
   </div>
-  <form class="form" id="billForm">
+  <button class="btn addtog" type="button" data-f="billForm" aria-expanded="false">+ Add a bill</button>
+  <form class="form fold" id="billForm">
     <label>Provider<select id="bProv"></select></label>
     <label>Billing month<input type="month" id="bPer" required></label>
     <label>Amount (MVR)<input type="number" id="bAmt" min="0" step="0.01" inputmode="decimal" required></label>
@@ -222,10 +225,87 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
     <button class="btn pri" id="bSave">Add bill</button>
   </form>
   <div class="chips" id="provChips"></div><label class="provsel">Show bills for<select id="provSel"></select></label>
-  <div class="scroll billwide"><table id="billTable"></table></div><ul class="blist" id="billList"></ul>
-  <p class="mut" style="font-size:14px;margin-top:18px">Bills count as utility spending in their billing month. None of these providers offers a public data feed, so the app cannot sign in to their apps. Email import and pasted text are how bills get in.</p>
+  <div class="scroll billwide"><table id="billTable"></table></div><ul class="blist" id="billList"></ul><button class="lnk morebtn" type="button" id="billMore" hidden></button>
+  <p class="mut fnote" style="font-size:14px;margin-top:18px">Bills count as utility spending in their billing month. None of these providers offers a public data feed, so the app cannot sign in to their apps. Email import and pasted text are how bills get in.</p>
 </main>
 <div class="lock" id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle"><div class="lockbox" id="lockbox"></div></div>
+
+<style>
+/* ---------- phone polish ---------- */
+[hidden]{display:none!important}
+.ni{display:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.addtog{display:none}
+.morebtn{display:none}
+@media(max-width:700px){
+  body{font-size:16px;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  header{border-bottom-width:2px}
+  .hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding-block:12px 12px}
+  .hd h1{font-size:23px;grid-column:1;grid-row:1}
+  .who{grid-column:2;grid-row:1;font-size:13px;gap:6px;justify-self:end}
+  .who #whoName{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-weight:600}
+  .who .btn{min-height:34px;padding:0 10px;font-size:14px}
+  .mon{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px}
+  .mon input{width:100%;text-align:center;font-weight:600}
+  .mon #refresh{padding:0 12px;font-size:14px}
+  nav{position:fixed;z-index:8;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--bg);border-top:1px solid var(--rule);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  nav a{display:grid;justify-items:center;gap:2px;padding:6px 2px 5px;font-size:12px;font-weight:600;border-radius:10px;color:var(--mut)}
+  nav a[aria-current=page]{background:transparent;color:var(--teal)}
+  nav a[aria-current=page] .ni{background:var(--soft);border-radius:99px;box-sizing:content-box;padding:2px 14px}
+  .ni{display:block}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+  .note{font-size:14px}.note .btn{min-height:36px;font-size:14px}
+  .view{padding-block:18px 28px}
+  main.view h2[style*="font-size:36px"]{font-size:30px!important;margin-bottom:8px}
+  main.view h2[style*="font-size:22px"]{font-size:21px!important}
+  .find{font-size:25px;line-height:1.15;margin-bottom:16px}
+  .kpis{grid-template-columns:1fr 1fr;margin-bottom:22px}
+  .kpi,.kpi+.kpi{padding:12px 0 12px 14px;border-left:1px solid var(--rule)}
+  .kpi:nth-child(odd){padding-left:0;border-left:0}
+  .kpi:nth-child(n+3){border-top:1px solid var(--rule)}
+  .kpi .l{font-size:13px}.kpi .big{font-size:24px}
+  .utils{grid-template-columns:1fr 1fr;gap:10px}
+  .uc{padding:11px 11px 10px;border-top-width:3px;gap:3px}
+  .uc .t{font-size:14px}.uc .t .mut{display:none}
+  .uc .big{font-size:22px}.uc .s{font-size:12px}.uc .pill{font-size:12px;padding:1px 7px}
+  .uc svg{height:24px}
+  #recent td:nth-child(3),#recent th:nth-child(3){display:none}
+  #recent td,#recent th{padding:9px 4px;font-size:14px}
+  .cats li{font-size:15px}
+  .addtog{display:flex;width:100%;justify-content:center;align-items:center;margin-bottom:14px;border-color:var(--teal);color:var(--teal);font-size:16px}
+  .addtog[aria-expanded=true]{color:var(--ink);border-color:var(--rule)}
+  .form.fold{display:none}.form.fold.open{display:grid}
+  .form{grid-template-columns:1fr 1fr;padding:14px;gap:12px 10px}
+  .form .btn.pri{grid-column:1/-1;min-height:48px;font-size:16px}
+  .form label{font-size:13px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tools input[type=search]{grid-column:1/-1}
+  .tools .btn{font-size:15px}
+  .blist li{padding:12px 0;gap:4px 10px}
+  .blist .bl-m b{font-size:16px}
+  .blist .bl-m small{font-size:13px;line-height:1.35;margin-top:2px}
+  .blist .bl-r b{font-size:16px}
+  .blist .bl-r .ib{font-size:13px;min-height:28px}
+  .blist .bl-x{min-width:32px;min-height:36px;font-size:15px}
+  .txl .bl-m small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .txl li>span:first-child,#itList li>span:first-child{display:none}
+  .txl li,#itList li{grid-template-columns:minmax(0,1fr) auto auto}
+  .morebtn{display:block;margin:6px auto 0}
+  #v-utilities:not([hidden]){display:flex;flex-direction:column}
+  #v-utilities>*{width:100%}
+  #famBox{order:11;margin-top:28px}
+  #v-utilities .sites{order:12;margin-top:24px}
+  #v-utilities .conn{order:13;margin-top:4px;grid-template-columns:1fr}
+  #ownerOnly{order:14}
+  #v-utilities .fnote{font-size:13px!important}
+  #privNote{margin-bottom:14px!important}
+  .provsel{font-size:13px}
+  .itrep{gap:24px}.rank li{font-size:15px;padding:9px 0}
+  .box{padding:14px}.box h3{font-size:17px}.box p{font-size:14px}
+  .sitebtns .btn{min-height:40px;padding:0 12px;font-size:15px}
+  .lockbox h2{font-size:30px}
+}
+@media(max-width:360px){.hd h1{font-size:20px}.kpi .big{font-size:21px}.uc .big{font-size:19px}nav a{font-size:11px}}
+</style>
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script>
@@ -323,10 +403,12 @@ $("#txType").onclick=e=>{const b=e.target.closest("button");if(b)setKind(b.datas
 function txRows(){const q=$("#q").value.toLowerCase(),ft=$("#fType").value,sc=$("#fScope").value,lo=addM(month,-11);
   return S.tx.filter(x=>(!ft||x.type===ft)&&(sc==="a"||(sc==="m"?x.date.slice(0,7)===month:x.date.slice(0,7)>=lo&&x.date.slice(0,7)<=month))&&(!q||(x.cat+" "+x.note).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1)}
 function renderTx(){const r=txRows(),sum=r.reduce((a,x)=>a+(x.type==="in"?1:-1)*x.amount,0);
-  $("#txTable").innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Note</th><th class="r">Amount (MVR)</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date)}</td><td>${x.type==="in"?"Income":"Expense"}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.note)||(x.by&&MEM[x.by]?"":"&nbsp;")}${x.by&&MEM[x.by]?` <span style="font-size:13px">· ${esc(MEM[x.by])}</span>`:""}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td><td class="r"><button class="ib" data-e="${esc(x.id)}">Edit</button><button class="ib" data-d="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="6" class="mut">No entries match.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>${r.length} entries</b></td><td class="r num"><b>${sum<0?"−":"+"}${fmt2(Math.abs(sum))}</b></td><td></td></tr></tfoot>`}
+  $("#txTable").innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Note</th><th class="r">Amount (MVR)</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date)}</td><td>${x.type==="in"?"Income":"Expense"}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.note)||(x.by&&MEM[x.by]?"":"&nbsp;")}${x.by&&MEM[x.by]?` <span style="font-size:13px">· ${esc(MEM[x.by])}</span>`:""}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td><td class="r"><button class="ib" data-e="${esc(x.id)}">Edit</button><button class="ib" data-d="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="6" class="mut">No entries match.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>${r.length} entries</b></td><td class="r num"><b>${sum<0?"−":"+"}${fmt2(Math.abs(sum))}</b></td><td></td></tr></tfoot>`;
+  $("#txList").innerHTML=(r.map(x=>`<li><span></span><div class="bl-m"><b>${esc(x.cat)}</b><small>${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}${x.note?" · "+esc(x.note):""}${x.by&&MEM[x.by]?" · "+esc(MEM[x.by]):""}</small></div><div class="bl-r"><b class="num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</b><button class="ib" data-e="${esc(x.id)}">Edit</button></div><button class="ib bl-x" data-d="${esc(x.id)}" aria-label="Delete ${esc(x.cat)} entry">✕</button></li>`).join("")||'<li class="mut">No entries match.</li>')+`<li class="bl-t"><b>${r.length} entries</b><b class="num">${sum<0?"−":"+"}MVR ${fmt2(Math.abs(sum))}</b></li>`}
+$("#txList").onclick=e=>$("#txTable").onclick(e);
 $("#txTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const i=S.tx.findIndex(x=>x.id===b.dataset.d),x=S.tx[i];if(sample)return toast("Sample entries can't be deleted; add your own to replace them.");mutate(s=>s.tx.splice(i,1));toast("Entry deleted",()=>mutate(s=>s.tx.splice(i,0,x)))}
-  if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;$("#txCat").value=x.cat;$("#txNote").value=x.note||"";$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
+  if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;$("#txCat").value=x.cat;$("#txNote").value=x.note||"";$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
 function resetTx(){editId=null;$("#txForm").reset();$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
 $("#txCancel").onclick=resetTx;
 $("#txForm").onsubmit=e=>{e.preventDefault();const amt=parseFloat($("#txAmt").value);if(!(amt>0))return;
@@ -346,8 +428,10 @@ function renderUtil(){renderAccts();renderPortals();$("#provChips").innerHTML=[[
   const r=S.bills.filter(b=>provF==="all"||b.prov===provF).sort((a,b)=>a.period===b.period?(a.prov<b.prov?-1:1):a.period<b.period?1:-1),tot=r.reduce((a,b)=>a+ +b.amount,0);
   const sd=d=>{if(!d)return"—";const[y,mo,da]=d.split("-");return+da+" "+MN[+mo-1]+(y===today.slice(0,4)?"":" '"+y.slice(2))};
   $("#billTable").innerHTML=`<thead><tr><th>Month</th><th>Provider</th><th class="r">Amount (MVR)</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${r.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<tr><td class="num">${mLabel(b.period)} ${esc(b.period.slice(0,4))}</td><td><span class="dot" style="background:var(${p.c})"></span>${esc(p.n)}</td><td class="r num">${fmt2(b.amount)}</td><td class="num">${esc(sd(b.due))}</td><td><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600">${b.paid?"Paid":"Due · mark paid"}</button></td><td class="r"><button class="ib" data-x="${esc(b.id)}">Delete</button></td></tr>`}).join("")||'<tr><td colspan="6" class="mut">No bills yet. Add one above or paste a bill message.</td></tr>'}</tbody><tfoot><tr><td colspan="2"><b>${r.length} bills</b></td><td class="r num"><b>${fmt2(tot)}</b></td><td colspan="3"></td></tr></tfoot>`;
-  $("#billList").innerHTML=(r.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${mLabel(b.period)} ${esc(b.period.slice(2,4))}</span><small>Due ${esc(sd(b.due))}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"}">${b.paid?"Paid":"Mark paid"}</button></div><button class="ib bl-x" data-x="${esc(b.id)}" aria-label="Delete ${esc(p.n)} ${mLabel(b.period)} bill">✕</button></li>`}).join("")||'<li class="mut">No bills yet.</li>')+`<li class="bl-t"><b>${r.length} bills</b><b class="num">MVR ${fmt2(tot)}</b></li>`;
+  const rs=billAll?r:r.slice(0,12);$("#billMore").hidden=r.length<=12;$("#billMore").textContent=billAll?"Show the latest 12 only":`Show all ${r.length} bills`;
+  $("#billList").innerHTML=(rs.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${mLabel(b.period)} ${esc(b.period.slice(2,4))}</span><small>Due ${esc(sd(b.due))}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"}">${b.paid?"Paid":"Mark paid"}</button></div><button class="ib bl-x" data-x="${esc(b.id)}" aria-label="Delete ${esc(p.n)} ${mLabel(b.period)} bill">✕</button></li>`}).join("")||'<li class="mut">No bills yet.</li>')+`<li class="bl-t"><b>${r.length} bills</b><b class="num">MVR ${fmt2(tot)}</b></li>`;
   $("#provSel").innerHTML=[["all","All providers"],...Object.entries(P).map(([k,v])=>[k,v.n])].map(([k,n])=>`<option value="${k}"${provF===k?" selected":""}>${n}</option>`).join("")}
+var billAll=false;$("#billMore").onclick=()=>{billAll=!billAll;renderUtil()};
 $("#billList").onclick=e=>$("#billTable").onclick(e);$("#provSel").onchange=e=>{provF=e.target.value;renderUtil()};
 $("#billTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(sample)return toast("Sample bills can't be changed; add your own to replace them.");
   if(b.dataset.t)mutate(s=>{const x=s.bills.find(y=>y.id===b.dataset.t);if(x)x.paid=!x.paid});
@@ -562,6 +646,8 @@ function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hi
   $("#hName").onclick=()=>{$("#hSt").innerHTML=`<form id="nmF" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input id="nmI" maxlength="40" value="${esc(myName())}" style="width:auto;flex:1 1 10em"><button class="btn pri">Save</button></form>`;$("#nmF").onsubmit=async e=>{e.preventDefault();const v=$("#nmI").value.trim();if(!v)return;await SB.auth.updateUser({data:{name:v}});const{data}=await SB.auth.getUser();ME=data.user;await SB.rpc("rename_me",{h:H.id,p_display:v});$("#whoName").textContent=v+" · "+H.name;sbRefetch(true);$("#hSt").textContent="Name saved."}};
   $("#hLeave").onclick=async e=>{const b=e.currentTarget;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to leave";return}const{error}=await SB.from("members").delete().eq("household_id",H.id).eq("user_id",ME.id);if(error)return toast(errMsg(error));localStorage.removeItem("ledger.hid");try{localStorage.removeItem("ledger.sbcache."+H.id)}catch(_){}sbStop();CUR=null;$("#who").hidden=true;$("#famBox").hidden=true;S=makeSample();sample=true;render();famHouse()}}
 
+function openFold(id,on=true){const f=$("#"+id),t=document.querySelector(`.addtog[data-f="${id}"]`);f.classList.toggle("open",on);if(t){t.setAttribute("aria-expanded",on);t.textContent=on?"Close":t.dataset.l}}
+document.querySelectorAll(".addtog").forEach(t=>{t.dataset.l=t.textContent;t.onclick=()=>{const on=!$("#"+t.dataset.f).classList.contains("open");openFold(t.dataset.f,on);if(on)setTimeout(()=>{const i=$("#"+t.dataset.f).querySelector("input:not([type=date]),select");i&&i.focus()},30)}});
 /* ---------- items (receipt lines) ---------- */
 var IT_TYPES=["Chocolate & sweets","Soft drinks & juice","Snacks & chips","Noodles & instant food","Chicken & meat","Bread & bakery","Dairy & eggs","Pantry & cooking","Fruit & vegetables","Household & cleaning","Personal care","Other"];
 var itAll=false;
