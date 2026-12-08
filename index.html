@@ -128,8 +128,8 @@ td.r,th.r{text-align:right}
   <button class="btn addtog" type="button" data-f="txForm" aria-expanded="false">+ Add expense or income</button>
   <form class="form fold" id="txForm">
     <label>Type<div class="seg" id="txType"><button type="button" data-v="out" aria-pressed="true">Expense</button><button type="button" data-v="in" aria-pressed="false">Income</button></div></label>
-    <label class="wide"><span id="txWhoL">Paid to</span><input id="txWho" maxlength="60" autocomplete="off" placeholder="Pick below or type a new name"></label>
-    <div class="chips" id="txWhoChips" aria-label="Recent names"></div>
+    <label class="wide"><span id="txWhoL">Paid to</span><select id="txWhoSel"></select></label>
+    <label class="wide" id="txWhoNewL" hidden>New name<input id="txWho" maxlength="60" autocomplete="off" placeholder="Type the name"></label>
     <label>Amount (MVR)<input type="number" id="txAmt" min="0" step="0.01" inputmode="decimal" required></label>
     <label>Date<input type="date" id="txDate" required></label>
     <label class="wide">Category<select id="txCat"></select></label>
@@ -146,10 +146,10 @@ td.r,th.r{text-align:right}
   <button class="btn addtog" type="button" data-f="itForm" aria-expanded="false">+ Add an item</button>
   <form class="form fold" id="itForm">
     <label>Date<input type="date" id="itDate" required></label>
-    <label class="wide">Shop<input id="itShop" maxlength="40" autocomplete="off" placeholder="Pick below or type a new shop"></label>
-    <div class="chips" id="itShopChips" aria-label="Shops"></div>
-    <label class="wide">Item<input id="itName" maxlength="60" list="itNames" autocomplete="off" required placeholder="Pick below or type a new item"></label>
-    <div class="chips" id="itItemChips" aria-label="Items you often buy here"></div>
+    <label class="wide">Shop<select id="itShopSel"></select></label>
+    <label class="wide" id="itShopNewL" hidden>New shop<input id="itShop" maxlength="40" autocomplete="off" placeholder="Type the shop name"></label>
+    <label class="wide">Item<select id="itNameSel"></select></label>
+    <label class="wide" id="itNameNewL" hidden>New item<input id="itName" maxlength="60" autocomplete="off" placeholder="Type the item name"></label>
     <label>Type<input id="itType" maxlength="30" list="itTypes" placeholder="e.g. Soft drinks"></label>
     <label>Qty<input type="number" id="itQty" min="0" step="any" inputmode="decimal" value="1" required></label>
     <label>Price (MVR)<input type="number" id="itPrice" min="0" step="0.01" inputmode="decimal" required></label>
@@ -340,11 +340,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 .txl .ta{font-size:15px;white-space:nowrap}
 .txl .tmain:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 #txTable td{white-space:nowrap}#txTable td.tnote{max-width:320px;overflow:hidden;text-overflow:ellipsis}
-.form .wide,.form .chips{grid-column:1/-1}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:-4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips:empty{display:none}
-.chip{flex:0 0 auto;border:1px solid var(--rule);border-radius:999px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:0 14px;min-height:36px;cursor:pointer;white-space:nowrap}
-.chip:hover{border-color:var(--teal)}.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}.chip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.chip small{color:inherit;opacity:.7;margin-left:6px;font-size:12px}
+.form .wide{grid-column:1/-1}
 .form label.chk{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:14px}.form label.chk input{width:20px;height:20px;margin:0}
 </style>
 <div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shhead"><div><h2 id="shT"></h2><p class="mut" id="shSub"></p></div><button class="btn" type="button" id="shClose">Close</button></div><div id="shBody"></div></div></div>
@@ -468,7 +464,9 @@ const ro=new ResizeObserver(draw);ro.observe(svg);
 function fillCats(){const used=[...new Set(S.tx.filter(x=>x.type===txKind).map(x=>x.cat))].filter(c=>c&&!CAT[txKind].includes(c));$("#txCat").innerHTML=[...CAT[txKind],...used].map(c=>`<option>${esc(c)}</option>`).join("")+'<option value="__new">+ New category…</option>';$("#txCatNewL").hidden=true;$("#txWhoL").textContent=txKind==="in"?"Received from":"Paid to";whoChips()}
 function whoOf(n){const m=(n||"").match(/^(?:paid to|received from)\s+(.+)$/i);return m?m[1].trim():""}
 function whoList(k){const c=new Map();[...S.tx].sort((a,b)=>a.date<b.date?1:-1).forEach(x=>{if(x.type!==k)return;const w=whoOf(x.note);if(!w)return;const o=c.get(w)||{n:0,cat:x.cat};o.n++;c.set(w,o)});return [...c.entries()].sort((a,b)=>b[1].n-a[1].n)}
-function whoChips(){const cur=$("#txWho").value.trim().toLowerCase();$("#txWhoChips").innerHTML=whoList(txKind).slice(0,12).map(([w])=>`<button type="button" class="chip" data-who="${esc(w)}" aria-pressed="${w.toLowerCase()===cur}">${esc(w)}</button>`).join("")}
+function whoChips(){const cur=$("#txWho").value.trim(),names=whoList(txKind).map(e=>e[0]).sort((a,b)=>a.localeCompare(b)),hit=names.find(n=>n.toLowerCase()===cur.toLowerCase()),newL=$("#txWhoNewL"),isNew=!!cur&&!hit||(!cur&&!newL.hidden);
+  $("#txWhoSel").innerHTML=`<option value="">${txKind==="in"?"Choose a source":"Choose a name"}</option>`+names.map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__new">+ Add new ${txKind==="in"?"source":"name"}…</option>`;
+  $("#txWhoSel").value=isNew?"__new":hit||"";newL.hidden=!isNew}
 function pickWho(w){$("#txWho").value=w;const o=whoList(txKind).find(e=>e[0].toLowerCase()===w.toLowerCase());if(o&&!editId){const opt=[...$("#txCat").options].some(op=>op.value===o[1].cat);if(opt)$("#txCat").value=o[1].cat;$("#txCatNewL").hidden=true}whoChips()}
 function setKind(k){txKind=k;document.querySelectorAll("#txType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===k));fillCats()}
 $("#txType").onclick=e=>{const b=e.target.closest("button");if(b)setKind(b.dataset.v)};
@@ -481,10 +479,9 @@ $("#txList").onclick=e=>$("#txTable").onclick(e);
 $("#txTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const i=S.tx.findIndex(x=>x.id===b.dataset.d),x=S.tx[i];if(sample)return toast("Sample entries can't be deleted; add your own to replace them.");mutate(s=>s.tx.splice(i,1));toast("Entry deleted",()=>mutate(s=>s.tx.splice(i,0,x)))}
   if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;fillCats();$("#txCat").value=x.cat;$("#txWho").value=whoOf(x.note)||x.note||"";whoChips();$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
-function resetTx(){editId=null;$("#txForm").reset();$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
+function resetTx(){editId=null;$("#txForm").reset();$("#txWhoNewL").hidden=true;$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
 $("#txCancel").onclick=resetTx;
-$("#txWhoChips").onclick=e=>{const b=e.target.closest(".chip");if(b){pickWho(b.dataset.who);$("#txAmt").focus()}};
-$("#txWho").oninput=whoChips;$("#txWho").onchange=()=>{const w=$("#txWho").value.trim();if(w)pickWho(w)};
+$("#txWhoSel").onchange=()=>{const v=$("#txWhoSel").value;if(v==="__new"){$("#txWho").value="";$("#txWhoNewL").hidden=false;$("#txWho").focus()}else{$("#txWhoNewL").hidden=true;$("#txWho").value=v;if(v){pickWho(v);$("#txAmt").focus()}}};
 $("#txCat").onchange=()=>{const n=$("#txCat").value==="__new";$("#txCatNewL").hidden=!n;if(n)$("#txCatNew").focus()};
 $("#txForm").onsubmit=e=>{e.preventDefault();const amt=parseFloat($("#txAmt").value);if(!(amt>0))return;
   let cat=$("#txCat").value;if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:""};const ed=editId;
@@ -776,25 +773,26 @@ function renderItems(){if(!$("#itTable"))return;const all=S.items||[];
   const sum=r.reduce((a,x)=>a+itTot(x),0),gst=r.reduce((a,x)=>a+(+x.gst||0),0);
   $("#itTable").innerHTML=`<thead><tr><th>Date</th><th>Item</th><th>Type</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th><th class="r">GST</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date)}</td><td>${esc(x.item)}${x.shop?` <span class="mut" style="font-size:13px">· ${esc(x.shop)}</span>`:""}</td><td class="mut">${esc(x.type||"—")}</td><td class="r num">${+(+x.qty).toFixed(3)}</td><td class="r num">${fmt2(x.price)}</td><td class="r num">${fmt2(x.total)}</td><td class="r num mut">${x.gst?fmt2(x.gst):"—"}</td><td class="r"><button class="ib" data-xi="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8" class="mut">No items in this period. Add one above, or ask Claude to read a receipt into it.</td></tr>'}</tbody><tfoot><tr><td colspan="5"><b>${r.length} items</b></td><td class="r num" colspan="2"><b>MVR ${fmt2(sum)}</b> <span class="mut" style="font-size:13px">incl. GST ${fmt2(gst)}</span></td><td></td></tr></tfoot>`;
   $("#itList").innerHTML=(r.map(x=>`<li><span></span><div class="bl-m"><b>${esc(x.item)}</b><small>${esc(x.date.slice(8)*1+" "+MN[+x.date.slice(5,7)-1])} · ${esc(x.type||"Other")} · ${+(+x.qty).toFixed(3)} × ${fmt2(x.price)}</small></div><div class="bl-r"><b class="num">${fmt2(itTot(x))}</b>${x.gst?`<small class="mut" style="font-size:12px">GST ${fmt2(x.gst)}</small>`:""}</div><button class="ib bl-x" data-xi="${esc(x.id)}" aria-label="Delete ${esc(x.item)}">✕</button></li>`).join("")||'<li class="mut">No items in this period.</li>')+`<li class="bl-t"><b>${r.length} items</b><b class="num">MVR ${fmt2(sum)}</b></li>`}
-function itChips(){const all=S.items||[],cnt=new Map();all.forEach(x=>{if(x.shop)cnt.set(x.shop,(cnt.get(x.shop)||0)+1)});S.tx.forEach(x=>{if(x.type==="out"&&/grocer|shop|food/i.test(x.cat)){const w=whoOf(x.note);if(w&&!cnt.has(w))cnt.set(w,0)}});
-  const sh=$("#itShop").value.trim().toLowerCase();
-  $("#itShopChips").innerHTML=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([v])=>`<button type="button" class="chip" data-shop="${esc(v)}" aria-pressed="${v.toLowerCase()===sh}">${esc(v)}</button>`).join("");
-  const ic=new Map();all.filter(x=>!sh||(x.shop||"").toLowerCase()===sh).sort((a,b)=>a.date<b.date?-1:1).forEach(x=>{const k=x.item.toUpperCase(),o=ic.get(k)||{n:0,x};o.n++;o.x=x;ic.set(k,o)});
-  $("#itItemChips").innerHTML=[...ic.values()].sort((a,b)=>b.n-a.n).slice(0,14).map(o=>`<button type="button" class="chip" data-item="${esc(o.x.item)}">${esc(o.x.item)}<small>${fmt2(o.x.price)}</small></button>`).join("")}
-function pickItem(name){const v=name.toUpperCase(),m=[...(S.items||[])].sort((a,b)=>a.date<b.date?-1:1).reverse().find(x=>x.item.toUpperCase()===v);$("#itName").value=name;if(m){$("#itType").value=m.type||"";$("#itPrice").value=m.price;if(!m.shop||!$("#itShop").value)$("#itShop").value=$("#itShop").value||m.shop||"";itCalc()}}
+function itChips(){const all=S.items||[],shops=new Set(all.map(x=>x.shop).filter(Boolean));S.tx.forEach(x=>{if(x.type==="out"&&/grocer|shop|food/i.test(x.cat)){const w=whoOf(x.note);if(w)shops.add(w)}});
+  const sl=[...shops].sort((a,b)=>a.localeCompare(b)),cs=$("#itShop").value.trim(),sh=sl.find(v=>v.toLowerCase()===cs.toLowerCase()),sNew=!!cs&&!sh||(!cs&&!$("#itShopNewL").hidden);
+  $("#itShopSel").innerHTML='<option value="">Choose a shop</option>'+sl.map(v=>`<option>${esc(v)}</option>`).join("")+'<option value="__new">+ Add new shop…</option>';$("#itShopSel").value=sNew?"__new":sh||"";$("#itShopNewL").hidden=!sNew;
+  const last=new Map();all.filter(x=>!cs||(x.shop||"").toLowerCase()===cs.toLowerCase()).sort((a,b)=>a.date<b.date?-1:1).forEach(x=>last.set(x.item.toUpperCase(),x));
+  const il=[...last.values()].sort((a,b)=>a.item.localeCompare(b.item)),ci=$("#itName").value.trim(),it=il.find(x=>x.item.toUpperCase()===ci.toUpperCase()),iNew=!!ci&&!it||(!ci&&!$("#itNameNewL").hidden);
+  $("#itNameSel").innerHTML='<option value="">Choose an item</option>'+il.map(x=>`<option value="${esc(x.item)}">${esc(x.item)} · ${fmt2(x.price)}</option>`).join("")+'<option value="__new">+ Add new item…</option>';$("#itNameSel").value=iNew?"__new":it?it.item:"";$("#itNameNewL").hidden=!iNew}
+function pickItem(name){const v=name.toUpperCase(),m=[...(S.items||[])].sort((a,b)=>a.date<b.date?-1:1).reverse().find(x=>x.item.toUpperCase()===v);$("#itName").value=name;if(m){$("#itType").value=m.type||"";$("#itPrice").value=m.price;if(!$("#itShop").value)$("#itShop").value=m.shop||"";itCalc()}itChips()}
 function itSyncTx(date,shop){if(!shop)return;const id="itx-"+date+"-"+shop.toLowerCase().replace(/[^a-z0-9]+/g,"-"),its=(S.items||[]).filter(x=>x.src==="manual-tx"&&x.date===date&&x.shop===shop),amt=Math.round(its.reduce((a,x)=>a+itTot(x),0)*100)/100;
   const i=S.tx.findIndex(x=>x.id===id);if(!amt){if(i>=0)S.tx.splice(i,1);return}
   if(i>=0)S.tx[i].amount=amt;else S.tx.push({id,type:"out",date,amount:amt,cat:"Groceries",note:"Paid to "+shop})}
-$("#itShopChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;$("#itShop").value=b.dataset.shop;itChips();$("#itName").focus()};
-$("#itItemChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;pickItem(b.dataset.item);$("#itQty").focus();$("#itQty").select()};
-$("#itShop").oninput=itChips;
+$("#itShopSel").onchange=()=>{const v=$("#itShopSel").value;$("#itName").value="";$("#itNameNewL").hidden=true;if(v==="__new"){$("#itShop").value="";$("#itShopNewL").hidden=false;itChips();$("#itShop").focus()}else{$("#itShopNewL").hidden=true;$("#itShop").value=v;itChips()}};
+$("#itShop").onchange=itChips;
+$("#itNameSel").onchange=()=>{const v=$("#itNameSel").value;if(v==="__new"){$("#itName").value="";$("#itNameNewL").hidden=false;$("#itName").focus()}else{$("#itNameNewL").hidden=true;if(v){pickItem(v);$("#itQty").focus();$("#itQty").select()}else $("#itName").value=""}};
 try{$("#itToTx").checked=localStorage.getItem("ledger.itToTx")!=="0"}catch(_){$("#itToTx").checked=true}
 $("#itToTx").onchange=()=>{try{localStorage.setItem("ledger.itToTx",$("#itToTx").checked?"1":"0")}catch(_){}};
 ["itScope","itShopF"].forEach(k=>$("#"+k).onchange=renderItems);$("#itQ").oninput=renderItems;$("#itMore").onclick=()=>{itAll=!itAll;renderItems()};
 const itCalc=()=>{const q=parseFloat($("#itQty").value),p=parseFloat($("#itPrice").value);if(q>=0&&p>=0)$("#itTotal").value=(Math.round(q*p*100)/100).toFixed(2)};$("#itQty").oninput=itCalc;$("#itPrice").oninput=itCalc;
 $("#itName").onchange=()=>{const n=$("#itName").value.trim(),v=n.toUpperCase();if((S.items||[]).some(x=>x.item.toUpperCase()===v)&&!$("#itPrice").value)pickItem(n)};
-$("#itForm").onsubmit=e=>{e.preventDefault();const x={id:uid(),date:$("#itDate").value,shop:$("#itShop").value.trim(),item:$("#itName").value.trim(),type:$("#itType").value.trim(),qty:parseFloat($("#itQty").value)||0,price:parseFloat($("#itPrice").value)||0,total:parseFloat($("#itTotal").value)||0,gst:parseFloat($("#itGst").value)||0,src:$("#itToTx").checked&&$("#itShop").value.trim()?"manual-tx":"manual"};if(!x.item||!x.date)return;
-  mutate(s=>{s.items=s.items||[];s.items.push(x);if(x.src==="manual-tx")itSyncTx(x.date,x.shop)});const keep={d:x.date,s:x.shop,t:$("#itToTx").checked};$("#itForm").reset();$("#itDate").value=keep.d;$("#itShop").value=keep.s;$("#itToTx").checked=keep.t;$("#itQty").value=1;itChips();$("#itName").focus();toast(x.src==="manual-tx"?"Item added and expense updated":"Item added")};
+$("#itForm").onsubmit=e=>{e.preventDefault();const x={id:uid(),date:$("#itDate").value,shop:$("#itShop").value.trim(),item:$("#itName").value.trim(),type:$("#itType").value.trim(),qty:parseFloat($("#itQty").value)||0,price:parseFloat($("#itPrice").value)||0,total:parseFloat($("#itTotal").value)||0,gst:parseFloat($("#itGst").value)||0,src:$("#itToTx").checked&&$("#itShop").value.trim()?"manual-tx":"manual"};if(!x.item){($("#itNameNewL").hidden?$("#itNameSel"):$("#itName")).focus();toast("Choose or add an item");return}if(!x.date)return;
+  mutate(s=>{s.items=s.items||[];s.items.push(x);if(x.src==="manual-tx")itSyncTx(x.date,x.shop)});const keep={d:x.date,s:x.shop,t:$("#itToTx").checked};$("#itForm").reset();$("#itDate").value=keep.d;$("#itShop").value=keep.s;$("#itToTx").checked=keep.t;$("#itQty").value=1;$("#itNameNewL").hidden=true;$("#itShopNewL").hidden=true;itChips();$("#itNameSel").focus();toast(x.src==="manual-tx"?"Item added and expense updated":"Item added")};
 const itDel=e=>{const b=e.target.closest("button[data-xi]");if(!b)return;const i=(S.items||[]).findIndex(y=>y.id===b.dataset.xi);if(i<0)return;const x=S.items[i];mutate(s=>{s.items.splice(i,1);if(x.src==="manual-tx")itSyncTx(x.date,x.shop)});toast("Item deleted",()=>mutate(s=>{s.items.splice(i,0,x);if(x.src==="manual-tx")itSyncTx(x.date,x.shop)}))};$("#itTable").onclick=itDel;$("#itList").onclick=itDel;
 $("#itCsv").onclick=async()=>{const r=itRows(),q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const csv=["Date,Shop,Item,Type,Qty,Price,Total,GST,Total incl GST",...r.map(x=>[x.date,q(x.shop),q(x.item),q(x.type),x.qty,x.price,x.total,x.gst||0,itTot(x).toFixed(2)].join(","))].join("\n");try{await navigator.clipboard.writeText(csv);toast(r.length+" items copied as CSV")}catch(_){toast("Copy blocked by the browser")}};
 $("#itDate").value=today;
