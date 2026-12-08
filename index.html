@@ -22,7 +22,7 @@
    COLOUR white ground, ink #14161a, deep teal #0b5d63 leads, one colour per utility
    TYPE Libre Caslon Text for titles and big figures + Inter for everything else
    LAYOUT finding title across the top, figures row, chart two-thirds with a ruled column of categories; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--mut:light-dark(#5d646b,#9aa6a8);--rule:light-dark(#dfe2e4,#24323a);--soft:light-dark(#f3f6f6,#13201f);--teal:light-dark(#0b5d63,#5ec4c9);--neg:light-dark(#b3261e,#ff8a80);--pos:light-dark(#0b7a4b,#6fd8a3);--inc:light-dark(#2f8a5f,#5fbf8f);--exp:light-dark(#b0564e,#d4847b);--el:light-dark(#c77700,#ffb547);--wa:light-dark(#1f6fb2,#6fb4f0);--oo:light-dark(#c8202b,#ff7b82);--dh:light-dark(#7d2a8f,#d08be0);--wm:light-dark(#7a5a2b,#d3a865)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--mut:light-dark(#5d646b,#9aa6a8);--rule:light-dark(#dfe2e4,#24323a);--soft:light-dark(#f3f6f6,#13201f);--teal:light-dark(#0b5d63,#5ec4c9);--neg:light-dark(#b3261e,#ff8a80);--pos:light-dark(#0b7a4b,#6fd8a3);--inc:light-dark(#2f8a5f,#5fbf8f);--exp:light-dark(#b0564e,#d4847b);--cinc:light-dark(#3b6ea8,#86b0e3);--cexp:light-dark(#d08b36,#e8ad62);--el:light-dark(#c77700,#ffb547);--wa:light-dark(#1f6fb2,#6fb4f0);--oo:light-dark(#c8202b,#ff7b82);--dh:light-dark(#7d2a8f,#d08be0);--wm:light-dark(#7a5a2b,#d3a865)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -98,7 +98,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
   <div class="kpis" id="kpis"></div>
   <div class="g2">
     <section>
-      <div class="leg"><span><i style="background:var(--inc)"></i>Income</span><span><i style="background:var(--exp)"></i>Expenses</span><span><i class="netkey"></i>Net</span><span class="mut leghint">Tap a bar for details</span></div>
+      <div class="leg"><span><i style="background:var(--cinc)"></i>Income</span><span><i style="background:var(--cexp)"></i>Expenses</span><span><i class="netkey"></i>Net</span><span class="mut leghint">Tap a bar for details</span></div>
       <div class="fig"><svg id="chart" role="img" aria-label="Income and expenses over twelve months"></svg><div class="ctip" id="ctip" hidden></div></div>
     </section>
     <section><h2 style="font-size:22px">Where it went</h2><ul class="cats" id="cats"></ul><div id="unpaid"></div></section>
@@ -474,14 +474,14 @@ function draw(){if($("#v-dashboard").hidden)return;const W=svg.clientWidth,H=svg
   if(sel>=0)s+=`<rect x="${L+cw*sel+1}" y="${T-6}" width="${cw-2}" height="${y0-T+6}" rx="6" fill="var(--soft)"/>`;
   const pts=[];
   d.forEach((x,i)=>{const cx=L+cw*i+cw/2,dim=sel>=0&&i!==sel?.55:1;
-    s+=`<path d="${rbar(cx-bw-gap/2,y0,bw,y0-y(x.inc),rr)}" fill="var(--inc)" opacity="${dim}"/><path d="${rbar(cx+gap/2,y0,bw,y0-y(x.out),rr)}" fill="var(--exp)" opacity="${dim}"/>`;
+    s+=`<path d="${rbar(cx-bw-gap/2,y0,bw,y0-y(x.inc),rr)}" fill="var(--cinc)" opacity="${dim}"/><path d="${rbar(cx+gap/2,y0,bw,y0-y(x.out),rr)}" fill="var(--cexp)" opacity="${dim}"/>`;
     if(x.inc||x.out)pts.push([cx,y(Math.max(0,x.net)),x.net]);
     if((N-1-i)%every===0||i===sel)s+=`<text x="${cx}" y="${H-9}" text-anchor="middle" style="${i===sel?"fill:var(--ink);font-weight:700":""}">${lab(x)}</text>`});
   if(pts.length>1)s+=`<polyline points="${pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round" opacity=".55"/>`;
   if(cw>=7)pts.forEach(p=>{s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${cw<14?2.5:3.5}" fill="${p[2]>=0?"var(--ink)":"var(--neg)"}" stroke="var(--bg)" stroke-width="1.5"/>`});
   s+=`<line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="var(--ink)" stroke-width="1"/>`;
   svg.innerHTML=s;CH={d,L,cw,N,W,yearly};
-  const tip=$("#ctip");if(chSel!=null&&chSel<N){const x=d[chSel],cx=L+cw*chSel+cw/2;tip.innerHTML=`<b>${x.y?x.m:mLabel(x.m,1)}</b><span><i style="background:var(--inc)"></i>Income<b class="num">${fmt(x.inc)}</b></span><span><i style="background:var(--exp)"></i>Expenses<b class="num">${fmt(x.out)}</b></span><span><i class="netkey"></i>Net<b class="num ${x.net<0?"dn":""}">${x.net<0?"−":""}${fmt(Math.abs(x.net))}</b></span>`;tip.hidden=false;
+  const tip=$("#ctip");if(chSel!=null&&chSel<N){const x=d[chSel],cx=L+cw*chSel+cw/2;tip.innerHTML=`<b>${x.y?x.m:mLabel(x.m,1)}</b><span><i style="background:var(--cinc)"></i>Income<b class="num">${fmt(x.inc)}</b></span><span><i style="background:var(--cexp)"></i>Expenses<b class="num">${fmt(x.out)}</b></span><span><i class="netkey"></i>Net<b class="num ${x.net<0?"dn":""}">${x.net<0?"−":""}${fmt(Math.abs(x.net))}</b></span>`;tip.hidden=false;
     const tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(W-tw,cx-tw/2))+"px";tip.style.top="0px"}else tip.hidden=true}
 svg.addEventListener("click",e=>{if(!CH)return;const bx=svg.getBoundingClientRect(),i=Math.floor((e.clientX-bx.left-CH.L)/CH.cw);if(i<0||i>=CH.N){chSel=null}else chSel=chSel===i?null:i;draw()});
 document.addEventListener("click",e=>{if(chSel!=null&&!e.composedPath().some(n=>n.classList&&n.classList.contains("fig"))){chSel=null;draw()}});
