@@ -63,7 +63,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
   <div class="wrap hd">
     <h1>Household Ledger</h1>
     <nav aria-label="Sections"><a href="#dashboard"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg><span>Dashboard</span></a><a href="#transactions"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span></a><a href="#items"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-2 13H5L3 7zM8 7a4 4 0 0 1 8 0"/></svg><span>Items</span></a><a href="#utilities"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Utilities</span></a></nav>
-    <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
+    <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" min="2026-01" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
     <div class="who" id="who" hidden><span id="whoName"></span><button class="btn" id="logout" type="button">Sign out</button></div>
   </div>
 </header>
@@ -94,7 +94,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 <main class="wrap view" id="v-dashboard">
   <div class="dtop"><h2 class="find" id="finding">This month</h2>
   <div class="drange"><label class="sr" for="dRange">Show</label><select id="dRange" aria-label="Dashboard period"><option value="m">Selected month</option><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="y">This year</option><option value="a">All time</option><option value="c">Custom period…</option></select>
-  <div class="dcust" id="dCust" hidden><label>From<input type="month" id="dFrom"></label><label>To<input type="month" id="dTo"></label></div></div></div>
+  <div class="dcust" id="dCust" hidden><label>From<input type="month" id="dFrom" min="2026-01"></label><label>To<input type="month" id="dTo" min="2026-01"></label></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="g2">
     <section>
@@ -333,6 +333,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script>
+var START="2026-01";function clM(m){return m<START?START:m}
 {
 const P={stelco:{n:"STELCO",k:"Electricity",u:"kWh",c:"--el"},mwsc:{n:"MWSC",k:"Water",u:"m³",c:"--wa"},ooredoo:{n:"Ooredoo",k:"Mobile",u:"GB",c:"--oo",idl:"Mobile nos.",ph:"Mobile numbers"},dhiraagu:{n:"Dhiraagu",k:"Fibre internet",u:"GB",c:"--dh"},wamco:{n:"WAMCO",k:"Waste",u:"",c:"--wm"}};
 const CAT={in:["Salary","Family funds","Business","Freelance","Rent received","Other income"],out:["Rent","Groceries","Dining out","Transport","Health","Education","Family support","Allowance to Wife","Shopping","Loan / EMI","Savings transfer","Other"]};
@@ -389,7 +390,7 @@ const inM=(m)=>S.tx.filter(t=>t.date.slice(0,7)===m);
 const billsM=m=>S.bills.filter(b=>b.period===m);
 function totals(m){const t=inM(m);const inc=t.filter(x=>x.type==="in").reduce((a,x)=>a+ +x.amount,0);
   const ub=billsM(m).reduce((a,b)=>a+ +b.amount,0);const out=t.filter(x=>x.type==="out").reduce((a,x)=>a+ +x.amount,0)+ub;return{inc,out,net:inc-out,ub}}
-function delta(a,b,goodUp,lbl){if(!b)return`<span class="mut">${lbl?"no earlier data":"no prior month"}</span>`;const p=(a-b)/Math.abs(b)*100,up=p>=0,good=goodUp?up:!up;
+function delta(a,b,goodUp,lbl){if(!b)return`<span class="mut">${lbl?"no earlier period":month<=START?"first month":"no prior month"}</span>`;const p=(a-b)/Math.abs(b)*100,up=p>=0,good=goodUp?up:!up;
   return`<span class="${good?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(p).toFixed(0)}%</span> <span class="mut">vs ${lbl||mLabel(addM(month,-1))}</span>`}
 
 /* ---------- dashboard ---------- */
@@ -398,19 +399,20 @@ function renderUtilRange(R){const bl=billsR(R);$("#utilCards").innerHTML=Object.
   return`<div class="uc" style="--c:var(${v.c})"><div class="t"><span>${v.n}</span><span class="mut" style="font-weight:500;font-size:13px">${v.k}</span></div><div class="big num">${h.length?fmt(tot):"—"}</div><div class="s">${h.length?`${h.length} bill${h.length>1?"s":""} · avg ${fmt(tot/h.length)}`:"No bills in this period"}</div><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${sp.length>1?`<polyline points="${pts}" fill="none" stroke="var(${v.c})" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg><div class="s">${un>0?`<span class="dn">Unpaid ${fmt(un)}</span>`:h.length?'<span class="up">All paid</span>':"&nbsp;"}</div></div>`}).join("")}
 var dMode=(()=>{try{return localStorage.getItem("ledger.drange")||"m"}catch(_){return"m"}})();
 function monthsBetween(a,b){const out=[];if(!a||!b||a>b)return out;let m=a;while(m<=b&&out.length<600){out.push(m);m=addM(m,1)}return out}
-function dataSpan(){const ms=[...S.tx.map(x=>x.date.slice(0,7)),...S.bills.map(b=>b.period)].sort();return ms.length?[ms[0],ms[ms.length-1]>curM?ms[ms.length-1]:curM]:[curM,curM]}
+function dataSpan(){const ms=[...S.tx.map(x=>x.date.slice(0,7)),...S.bills.map(b=>b.period)].sort();return ms.length?[clM(ms[0]),ms[ms.length-1]>curM?ms[ms.length-1]:curM]:[curM,curM]}
 function shortM(m){return mLabel(m)+" "+m.slice(0,4)}
 function curRange(){let from=month,to=month,lab=mLabel(month,1);
   if(dMode==="3"||dMode==="6"||dMode==="12"){from=addM(month,-(+dMode-1))}
   else if(dMode==="y"){from=month.slice(0,4)+"-01"}
   else if(dMode==="a"){[from,to]=dataSpan()}
   else if(dMode==="c"){from=$("#dFrom").value||month;to=$("#dTo").value||month;if(from>to)[from,to]=[to,from]}
+  from=clM(from);to=clM(to);
   if(dMode!=="m")lab=dMode==="a"?"All time":from===to?mLabel(from,1):from.slice(0,4)===to.slice(0,4)?`${mLabel(from)} – ${mLabel(to)} ${to.slice(0,4)}`:`${shortM(from)} – ${shortM(to)}`;
   const ms=monthsBetween(from,to);return{from,to,ms,lab,single:ms.length===1}}
 function rTotals(ms){return ms.reduce((a,m)=>{const t=totals(m);a.inc+=t.inc;a.out+=t.out;a.net+=t.net;a.ub+=t.ub;return a},{inc:0,out:0,net:0,ub:0})}
 function inR(R){const set=new Set(R.ms);return S.tx.filter(t=>set.has(t.date.slice(0,7)))}
 function billsR(R){const set=new Set(R.ms);return S.bills.filter(b=>set.has(b.period))}
-function renderDash(){const R=curRange(),n=R.ms.length,prevMs=R.single?[addM(R.from,-1)]:dMode==="a"?[]:monthsBetween(addM(R.from,-n),addM(R.from,-1));
+function renderDash(){const R=curRange(),n=R.ms.length,prevMs0=R.single?[addM(R.from,-1)]:dMode==="a"?[]:monthsBetween(addM(R.from,-n),addM(R.from,-1)),prevMs=prevMs0.length&&prevMs0[0]>=START?prevMs0:[];
   const t=rTotals(R.ms),p=rTotals(prevMs),rate=t.inc?t.net/t.inc*100:0,pr=p.inc?p.net/p.inc*100:0,cmp=R.single?"":dMode==="a"?"":"prior period";
   $("#finding").textContent=R.lab;$("#utilHead").textContent=R.single?"Utilities this month":"Utilities in this period";
   const dl=(a,b,g)=>dMode==="a"?`<span class="mut">avg ${fmt(a/(n||1))} a month</span>`:delta(a,b,g,cmp);
@@ -421,7 +423,7 @@ function renderDash(){const R=curRange(),n=R.ms.length,prevMs=R.single?[addM(R.f
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
   $("#cats").innerHTML=rows.length?rows.map(([c,v])=>`<li class="catrow" tabindex="0" role="button" data-cat="${esc(c)}" aria-label="${esc(c)}: ${fmt(v)}. Show details"><span>${esc(c)}</span><span class="num">${fmt(v)} <span class="mut">${(v/t.out*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(v/mx*100).toFixed(1)}%"></b></span></li>`).join(""):`<li class="mut">No spending ${R.single?"this month":"in this period"}.</li>`;
   if(!R.single){renderUtilRange(R)}else{
-  $("#utilCards").innerHTML=Object.entries(P).map(([k,v])=>{const hist=S.bills.filter(b=>b.prov===k&&b.period<=month).sort((a,b)=>a.period<b.period?-1:1),cur=hist.find(b=>b.period===month),prev=hist.filter(b=>b.period<month).pop(),last6=hist.slice(-6);
+  $("#utilCards").innerHTML=Object.entries(P).map(([k,v])=>{const hist=S.bills.filter(b=>b.prov===k&&b.period<=month&&b.period>=START).sort((a,b)=>a.period<b.period?-1:1),cur=hist.find(b=>b.period===month),prev=hist.filter(b=>b.period<month).pop(),last6=hist.slice(-6);
     const mxs=Math.max(...last6.map(b=>+b.amount),1),mns=Math.min(...last6.map(b=>+b.amount),0)*0;const pts=last6.map((b,i)=>`${(last6.length>1?i/(last6.length-1):.5)*100},${34-(b.amount-mns)/(mxs-mns||1)*30}`).join(" ");
     const st=cur?(cur.paid?'<span class="pill">Paid</span>':`<span class="pill" style="color:var(--neg)">Due ${cur.due?esc(cur.due.slice(8)+" "+mLabel(cur.due.slice(0,7))):""}</span>`):'<span class="pill">No bill yet</span>';
     const ch=cur&&prev?`${cur.amount>=prev.amount?'<span class="dn">▲':'<span class="up">▼'} ${fmt(Math.abs(cur.amount-prev.amount))}</span> vs last month`:"&nbsp;";
@@ -431,7 +433,7 @@ function renderDash(){const R=curRange(),n=R.ms.length,prevMs=R.single?[addM(R.f
   draw()}
 const svg=$("#chart");
 function draw(){if($("#v-dashboard").hidden)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-  const RG=curRange(),base=RG.single?Array.from({length:12},(_,i)=>addM(month,i-11)):RG.ms,yearly=base.length>24;let d;
+  const RG=curRange(),base=RG.single?Array.from({length:12},(_,i)=>addM(month,i-11)).filter(m=>m>=START):RG.ms,yearly=base.length>24;let d;
   if(yearly){const ys=[...new Set(base.map(m=>m.slice(0,4)))];d=ys.map(y=>{const t=rTotals(base.filter(m=>m.slice(0,4)===y));return{m:y,y:1,...t}})}else d=base.map(m=>({m,...totals(m)}));
   const N=d.length,lab=x=>x.y?x.m:(N>12&&x.m.slice(5)==="01"?x.m.slice(0,4):mLabel(x.m)),every=Math.max(1,Math.ceil(N/Math.max(4,Math.floor(W/(W<520?44:56)))));
   const L=W<520?44:64,R=8,T=14,B=28,mx=Math.max(...d.map(x=>Math.max(x.inc,x.out)),1),step=Math.pow(10,Math.floor(Math.log10(mx))),nice=Math.ceil(mx/step/ (mx/step>5?2:1))*step*(mx/step>5?2:1);
@@ -773,9 +775,9 @@ let undoFn=null,tt;function toast(t,undo){$("#toastTx").textContent=t;undoFn=und
 $("#toastUndo").onclick=()=>{undoFn&&undoFn();$("#toast").hidden=true};
 const VIEWS=["dashboard","transactions","items","utilities"];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";VIEWS.forEach(n=>$("#v-"+n).hidden=n!==v);document.querySelectorAll("nav a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});render()}
-function render(){$("#month").value=month;renderDash();renderTx();renderItems();renderUtil()}
-$("#month").onchange=e=>{if(e.target.value){month=e.target.value;$("#bPer").value=month;render()}};
-$("#mPrev").onclick=()=>{month=addM(month,-1);render()};$("#mNext").onclick=()=>{month=addM(month,1);render()};
+function render(){if(month<START)month=START;$("#month").value=month;$("#mPrev").disabled=month<=START;renderDash();renderTx();renderItems();renderUtil()}
+$("#month").onchange=e=>{if(e.target.value){month=clM(e.target.value);$("#bPer").value=month;render()}};
+$("#mPrev").onclick=()=>{if(month>START){month=addM(month,-1);render()}};$("#mNext").onclick=()=>{month=addM(month,1);render()};
 addEventListener("hashchange",route);
 $("#refresh").onclick=async()=>{const b=$("#refresh");b.disabled=true;b.textContent="Refreshing…";
   try{if(docRef){const snap=await docRef.get();if(snap.exists){const d=snap.data();if(d.accts)ACC={...d.accts};if((d.tx||[]).length||(d.bills||[]).length){S={tx:[...(d.tx||[])],bills:[...(d.bills||[])],applied:[...(d.applied||[])]};sample=false;note("")}}loaded=true}
