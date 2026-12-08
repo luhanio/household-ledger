@@ -61,7 +61,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 </style>
 <header>
   <div class="wrap hd">
-    <h1>Household ledger</h1>
+    <h1>Household Ledger</h1>
     <nav aria-label="Sections"><a href="#dashboard"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg><span>Dashboard</span></a><a href="#transactions"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Transactions</span></a><a href="#items"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-2 13H5L3 7zM8 7a4 4 0 0 1 8 0"/></svg><span>Items</span></a><a href="#utilities"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>Utilities</span></a></nav>
     <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
     <div class="who" id="who" hidden><span id="whoName"></span><button class="btn" id="logout" type="button">Sign out</button></div>
@@ -92,7 +92,9 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 .recent{margin-top:36px}
 </style>
 <main class="wrap view" id="v-dashboard">
-  <h2 class="find" id="finding">This month</h2>
+  <div class="dtop"><h2 class="find" id="finding">This month</h2>
+  <div class="drange"><label class="sr" for="dRange">Show</label><select id="dRange" aria-label="Dashboard period"><option value="m">Selected month</option><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="y">This year</option><option value="a">All time</option><option value="c">Custom period…</option></select>
+  <div class="dcust" id="dCust" hidden><label>From<input type="month" id="dFrom"></label><label>To<input type="month" id="dTo"></label></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="g2">
     <section>
@@ -101,7 +103,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
     </section>
     <section><h2 style="font-size:22px">Where it went</h2><ul class="cats" id="cats"></ul></section>
   </div>
-  <section><h2 style="font-size:22px;margin-top:36px;margin-bottom:0">Utilities this month</h2><div class="utils" id="utilCards" style="margin-top:14px"></div></section>
+  <section><h2 style="font-size:22px;margin-top:36px;margin-bottom:0" id="utilHead">Utilities this month</h2><div class="utils" id="utilCards" style="margin-top:14px"></div></section>
   <section class="recent"><h2 style="font-size:22px">Latest entries</h2><div class="scroll"><table id="recent"></table></div></section>
 </main>
 
@@ -308,6 +310,11 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 </style>
 
 <style>
+.dtop{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;margin-bottom:22px}.dtop .find{margin-bottom:0}
+.drange{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.drange select{width:auto;min-width:12em;font-weight:600}
+.dcust{display:flex;gap:8px}.dcust label{display:grid;gap:2px;font-size:13px;color:var(--mut);font-weight:600}.dcust input{width:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:700px){.dtop{margin-bottom:16px}.drange,.drange select{width:100%}.dcust{width:100%}.dcust label{flex:1}.dcust input{width:100%}}
 .catrow{cursor:pointer;border-radius:4px}.catrow:hover{background:var(--soft)}.catrow:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .chev{color:var(--mut);margin-left:8px;font-size:18px;line-height:1}
 .sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:24px}
@@ -382,34 +389,57 @@ const inM=(m)=>S.tx.filter(t=>t.date.slice(0,7)===m);
 const billsM=m=>S.bills.filter(b=>b.period===m);
 function totals(m){const t=inM(m);const inc=t.filter(x=>x.type==="in").reduce((a,x)=>a+ +x.amount,0);
   const ub=billsM(m).reduce((a,b)=>a+ +b.amount,0);const out=t.filter(x=>x.type==="out").reduce((a,x)=>a+ +x.amount,0)+ub;return{inc,out,net:inc-out,ub}}
-function delta(a,b,goodUp){if(!b)return'<span class="mut">no prior month</span>';const p=(a-b)/Math.abs(b)*100,up=p>=0,good=goodUp?up:!up;
-  return`<span class="${good?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(p).toFixed(0)}%</span> <span class="mut">vs ${mLabel(addM(month,-1))}</span>`}
+function delta(a,b,goodUp,lbl){if(!b)return`<span class="mut">${lbl?"no earlier data":"no prior month"}</span>`;const p=(a-b)/Math.abs(b)*100,up=p>=0,good=goodUp?up:!up;
+  return`<span class="${good?"up":"dn"}">${up?"▲":"▼"} ${Math.abs(p).toFixed(0)}%</span> <span class="mut">vs ${lbl||mLabel(addM(month,-1))}</span>`}
 
 /* ---------- dashboard ---------- */
-function renderDash(){const t=totals(month),p=totals(addM(month,-1)),rate=t.inc?t.net/t.inc*100:0,pr=p.inc?p.net/p.inc*100:0;
-  $("#finding").textContent=!t.inc&&!t.out?`Nothing logged for ${mLabel(month,1)} yet`:t.net>=0?`${mLabel(month,1)}: ${fmt(t.net)} left after spending`:`${mLabel(month,1)}: spending ran ${fmt(-t.net)} over income`;
-  $("#kpis").innerHTML=[["Income",fmt(t.inc),delta(t.inc,p.inc,1)],["Expenses",fmt(t.out),delta(t.out,p.out,0)],["Net",fmt(t.net),delta(t.net,p.net,1)],["Savings rate",rate.toFixed(0)+"%",p.inc?`<span class="${rate>=pr?"up":"dn"}">${rate>=pr?"▲":"▼"} ${Math.abs(rate-pr).toFixed(0)} pts</span>`:'<span class="mut">—</span>']]
+function renderUtilRange(R){const bl=billsR(R);$("#utilCards").innerHTML=Object.entries(P).map(([k,v])=>{const h=bl.filter(b=>b.prov===k).sort((a,b)=>a.period<b.period?-1:1),tot=h.reduce((a,b)=>a+ +b.amount,0),un=h.filter(b=>!b.paid).reduce((a,b)=>a+ +b.amount,0),sp=h.slice(-24);
+  const mxs=Math.max(...sp.map(b=>+b.amount),1);const pts=sp.map((b,i)=>`${(sp.length>1?i/(sp.length-1):.5)*100},${34-b.amount/mxs*30}`).join(" ");
+  return`<div class="uc" style="--c:var(${v.c})"><div class="t"><span>${v.n}</span><span class="mut" style="font-weight:500;font-size:13px">${v.k}</span></div><div class="big num">${h.length?fmt(tot):"—"}</div><div class="s">${h.length?`${h.length} bill${h.length>1?"s":""} · avg ${fmt(tot/h.length)}`:"No bills in this period"}</div><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${sp.length>1?`<polyline points="${pts}" fill="none" stroke="var(${v.c})" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg><div class="s">${un>0?`<span class="dn">Unpaid ${fmt(un)}</span>`:h.length?'<span class="up">All paid</span>':"&nbsp;"}</div></div>`}).join("")}
+var dMode=(()=>{try{return localStorage.getItem("ledger.drange")||"m"}catch(_){return"m"}})();
+function monthsBetween(a,b){const out=[];if(!a||!b||a>b)return out;let m=a;while(m<=b&&out.length<600){out.push(m);m=addM(m,1)}return out}
+function dataSpan(){const ms=[...S.tx.map(x=>x.date.slice(0,7)),...S.bills.map(b=>b.period)].sort();return ms.length?[ms[0],ms[ms.length-1]>curM?ms[ms.length-1]:curM]:[curM,curM]}
+function shortM(m){return mLabel(m)+" "+m.slice(0,4)}
+function curRange(){let from=month,to=month,lab=mLabel(month,1);
+  if(dMode==="3"||dMode==="6"||dMode==="12"){from=addM(month,-(+dMode-1))}
+  else if(dMode==="y"){from=month.slice(0,4)+"-01"}
+  else if(dMode==="a"){[from,to]=dataSpan()}
+  else if(dMode==="c"){from=$("#dFrom").value||month;to=$("#dTo").value||month;if(from>to)[from,to]=[to,from]}
+  if(dMode!=="m")lab=dMode==="a"?"All time":from===to?mLabel(from,1):from.slice(0,4)===to.slice(0,4)?`${mLabel(from)} – ${mLabel(to)} ${to.slice(0,4)}`:`${shortM(from)} – ${shortM(to)}`;
+  const ms=monthsBetween(from,to);return{from,to,ms,lab,single:ms.length===1}}
+function rTotals(ms){return ms.reduce((a,m)=>{const t=totals(m);a.inc+=t.inc;a.out+=t.out;a.net+=t.net;a.ub+=t.ub;return a},{inc:0,out:0,net:0,ub:0})}
+function inR(R){const set=new Set(R.ms);return S.tx.filter(t=>set.has(t.date.slice(0,7)))}
+function billsR(R){const set=new Set(R.ms);return S.bills.filter(b=>set.has(b.period))}
+function renderDash(){const R=curRange(),n=R.ms.length,prevMs=R.single?[addM(R.from,-1)]:dMode==="a"?[]:monthsBetween(addM(R.from,-n),addM(R.from,-1));
+  const t=rTotals(R.ms),p=rTotals(prevMs),rate=t.inc?t.net/t.inc*100:0,pr=p.inc?p.net/p.inc*100:0,cmp=R.single?"":dMode==="a"?"":"prior period";
+  $("#finding").textContent=R.lab;$("#utilHead").textContent=R.single?"Utilities this month":"Utilities in this period";
+  const dl=(a,b,g)=>dMode==="a"?`<span class="mut">avg ${fmt(a/(n||1))} a month</span>`:delta(a,b,g,cmp);
+  if(dMode==="a")$("#finding").textContent=`All time: ${shortM(R.from)} to ${shortM(R.to)}`;
+  $("#kpis").innerHTML=[["Income",fmt(t.inc),dl(t.inc,p.inc,1)],["Expenses",fmt(t.out),dl(t.out,p.out,0)],["Net",fmt(t.net),dl(t.net,p.net,1)],["Savings rate",rate.toFixed(0)+"%",dMode!=="a"&&p.inc?`<span class="${rate>=pr?"up":"dn"}">${rate>=pr?"▲":"▼"} ${Math.abs(rate-pr).toFixed(0)} pts</span>`:'<span class="mut">—</span>']]
     .map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="big num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
-  const by={};inM(month).filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+ +x.amount);if(t.ub)by["Utilities"]=t.ub;
+  const by={};inR(R).filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+ +x.amount);if(t.ub)by["Utilities"]=t.ub;
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
-  $("#cats").innerHTML=rows.length?rows.map(([c,v])=>`<li class="catrow" tabindex="0" role="button" data-cat="${esc(c)}" aria-label="${esc(c)}: ${fmt(v)}. Show details"><span>${esc(c)}</span><span class="num">${fmt(v)} <span class="mut">${(v/t.out*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(v/mx*100).toFixed(1)}%"></b></span></li>`).join(""):'<li class="mut">No spending this month.</li>';
+  $("#cats").innerHTML=rows.length?rows.map(([c,v])=>`<li class="catrow" tabindex="0" role="button" data-cat="${esc(c)}" aria-label="${esc(c)}: ${fmt(v)}. Show details"><span>${esc(c)}</span><span class="num">${fmt(v)} <span class="mut">${(v/t.out*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(v/mx*100).toFixed(1)}%"></b></span></li>`).join(""):`<li class="mut">No spending ${R.single?"this month":"in this period"}.</li>`;
+  if(!R.single){renderUtilRange(R)}else{
   $("#utilCards").innerHTML=Object.entries(P).map(([k,v])=>{const hist=S.bills.filter(b=>b.prov===k&&b.period<=month).sort((a,b)=>a.period<b.period?-1:1),cur=hist.find(b=>b.period===month),prev=hist.filter(b=>b.period<month).pop(),last6=hist.slice(-6);
     const mxs=Math.max(...last6.map(b=>+b.amount),1),mns=Math.min(...last6.map(b=>+b.amount),0)*0;const pts=last6.map((b,i)=>`${(last6.length>1?i/(last6.length-1):.5)*100},${34-(b.amount-mns)/(mxs-mns||1)*30}`).join(" ");
     const st=cur?(cur.paid?'<span class="pill">Paid</span>':`<span class="pill" style="color:var(--neg)">Due ${cur.due?esc(cur.due.slice(8)+" "+mLabel(cur.due.slice(0,7))):""}</span>`):'<span class="pill">No bill yet</span>';
     const ch=cur&&prev?`${cur.amount>=prev.amount?'<span class="dn">▲':'<span class="up">▼'} ${fmt(Math.abs(cur.amount-prev.amount))}</span> vs last month`:"&nbsp;";
-    return`<div class="uc" style="--c:var(${v.c})"><div class="t"><span>${v.n}</span><span class="mut" style="font-weight:500;font-size:13px">${v.k}</span></div>${ACC[k]?`<div class="s">${v.idl||"Acct"} ${esc(ACC[k])}</div>`:""}<div class="big num">${cur?fmt(cur.amount):"—"}</div><div class="s">${cur&&cur.usage&&v.u?esc(cur.usage)+" "+v.u+" · ":""}${st}</div><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${last6.length>1?`<polyline points="${pts}" fill="none" stroke="var(${v.c})" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg><div class="s">${ch}</div></div>`}).join("");
+    return`<div class="uc" style="--c:var(${v.c})"><div class="t"><span>${v.n}</span><span class="mut" style="font-weight:500;font-size:13px">${v.k}</span></div>${ACC[k]?`<div class="s">${v.idl||"Acct"} ${esc(ACC[k])}</div>`:""}<div class="big num">${cur?fmt(cur.amount):"—"}</div><div class="s">${cur&&cur.usage&&v.u?esc(cur.usage)+" "+v.u+" · ":""}${st}</div><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${last6.length>1?`<polyline points="${pts}" fill="none" stroke="var(${v.c})" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg><div class="s">${ch}</div></div>`}).join("")}
   const r=[...S.tx].sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
   $("#recent").innerHTML=`<thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Amount</th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date.slice(8))} ${mLabel(x.date.slice(0,7))}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.note)}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td></tr>`).join("")}</tbody>`;
   draw()}
 const svg=$("#chart");
 function draw(){if($("#v-dashboard").hidden)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-  const ms=Array.from({length:12},(_,i)=>addM(month,i-11)),d=ms.map(m=>({m,...totals(m)}));
+  const RG=curRange(),base=RG.single?Array.from({length:12},(_,i)=>addM(month,i-11)):RG.ms,yearly=base.length>24;let d;
+  if(yearly){const ys=[...new Set(base.map(m=>m.slice(0,4)))];d=ys.map(y=>{const t=rTotals(base.filter(m=>m.slice(0,4)===y));return{m:y,y:1,...t}})}else d=base.map(m=>({m,...totals(m)}));
+  const N=d.length,lab=x=>x.y?x.m:(N>12&&x.m.slice(5)==="01"?x.m.slice(0,4):mLabel(x.m)),every=Math.max(1,Math.ceil(N/Math.max(4,Math.floor(W/(W<520?44:56)))));
   const L=W<520?44:64,R=8,T=14,B=28,mx=Math.max(...d.map(x=>Math.max(x.inc,x.out)),1),step=Math.pow(10,Math.floor(Math.log10(mx))),nice=Math.ceil(mx/step/ (mx/step>5?2:1))*step*(mx/step>5?2:1);
-  const y=v=>T+(H-T-B)*(1-v/nice),cw=(W-L-R)/12,bw=Math.max(3,cw*.32);let s="";
+  const y=v=>T+(H-T-B)*(1-v/nice),cw=(W-L-R)/N,bw=Math.max(1.5,Math.min(cw*.32,22));let s="";
   for(let i=0;i<=4;i++){const v=nice*i/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v>=1000?(v/1000).toFixed(v%1000?1:0)+"k":v}</text>`}
-  d.forEach((x,i)=>{const cx=L+cw*i+cw/2;s+=`<rect x="${cx-bw-1}" y="${y(x.inc)}" width="${bw}" height="${y(0)-y(x.inc)}" fill="var(--teal)" opacity="${x.m===month?1:.75}"/><rect x="${cx+1}" y="${y(x.out)}" width="${bw}" height="${y(0)-y(x.out)}" fill="var(--mut)" opacity="${x.m===month?1:.6}"/>`;
-    if(x.inc||x.out)s+=`<circle cx="${cx}" cy="${y(Math.max(0,x.net))}" r="4" fill="${x.net>=0?"var(--ink)":"var(--neg)"}" stroke="var(--bg)" stroke-width="1.5"/>`;
-    if(W>=520||i%2===1)s+=`<text x="${cx}" y="${H-8}" text-anchor="middle" style="${x.m===month?"fill:var(--ink);font-weight:700":""}">${mLabel(x.m)}</text>`});
+  d.forEach((x,i)=>{const cx=L+cw*i+cw/2;s+=`<rect x="${cx-bw-1}" y="${y(x.inc)}" width="${bw}" height="${y(0)-y(x.inc)}" fill="var(--teal)" opacity="${RG.single&&x.m!==month?.75:1}"/><rect x="${cx+1}" y="${y(x.out)}" width="${bw}" height="${y(0)-y(x.out)}" fill="var(--mut)" opacity="${RG.single&&x.m!==month?.6:1}"/>`;
+    if((x.inc||x.out)&&cw>=7)s+=`<circle cx="${cx}" cy="${y(Math.max(0,x.net))}" r="${cw<14?3:4}" fill="${x.net>=0?"var(--ink)":"var(--neg)"}" stroke="var(--bg)" stroke-width="1.5"/>`;
+    if((N-1-i)%every===0)s+=`<text x="${cx}" y="${H-8}" text-anchor="middle" style="${RG.single&&x.m===month?"fill:var(--ink);font-weight:700":""}">${lab(x)}</text>`});
   svg.innerHTML=s}
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
@@ -550,7 +580,7 @@ function enterProfile(p,key,d){CUR=p;KEY=key;ACC=d.accts&&typeof d.accts==="obje
 function lockNow(){if(tmr){clearTimeout(tmr);flush()}if(CUR&&CUR.mode==="sb"){sbStop();if(SB)SB.auth.signOut().catch(()=>{})}$("#famBox").hidden=true;CUR=null;KEY=null;S=makeSample();sample=true;ACC={};$("#who").hidden=true;render();showLock()}
 function lockView(html,focus){$("#lockbox").innerHTML=html;$("#lock").hidden=false;if(focus)setTimeout(()=>$(focus)?.focus(),30)}
 function showLock(){if(SBON&&!localStorage.getItem("ledger.localmode"))return famStart();const ps=getProfiles();if(!ps.length)return showCreate(true);
-  lockView(`<h2 id="lockTitle">Household ledger</h2><p class="mut" style="margin:0">Who's using the ledger?</p>${ps.map(p=>`<button class="pf" type="button" data-p="${esc(p.id)}"><span>${esc(p.name)}</span><span class="mut">Sign in ›</span></button>`).join("")}<button class="lnk" type="button" id="lkNew">+ Add a person</button>${SBON?`<button class="lnk" type="button" id="lkFam">Use a family account instead</button>`:""}<p class="mut" style="font-size:13px;margin:0">Each person's ledger is locked with their own PIN and saved only on this device.</p>`);
+  lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Who's using the ledger?</p>${ps.map(p=>`<button class="pf" type="button" data-p="${esc(p.id)}"><span>${esc(p.name)}</span><span class="mut">Sign in ›</span></button>`).join("")}<button class="lnk" type="button" id="lkNew">+ Add a person</button>${SBON?`<button class="lnk" type="button" id="lkFam">Use a family account instead</button>`:""}<p class="mut" style="font-size:13px;margin:0">Each person's ledger is locked with their own PIN and saved only on this device.</p>`);
   $("#lockbox").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>showPin(ps.find(p=>p.id===b.dataset.p)));$("#lkNew").onclick=()=>showCreate(false);if($("#lkFam"))$("#lkFam").onclick=()=>{localStorage.removeItem("ledger.localmode");famStart()}}
 function showPin(p){lockView(`<h2 id="lockTitle">${esc(p.name)}</h2><form id="pinF" style="display:grid;gap:12px"><label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="12" required></label><div class="err" id="pinErr" aria-live="polite"></div><button class="btn pri" id="pinGo">Sign in</button></form><button class="lnk" type="button" id="lkBack">‹ Someone else</button><button class="lnk" type="button" id="lkDel" style="color:var(--neg)">Forgot PIN? Remove this person</button>`,"#pin");
   $("#lkBack").onclick=showLock;$("#lkDel").onclick=()=>showRemove(p);
@@ -578,9 +608,9 @@ function loadSB(){return new Promise((ok,no)=>{if(window.supabase)return ok();co
 async function sbClient(){if(SB)return SB;await loadSB();SB=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   SB.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")famNewPass()});return SB}
 const errMsg=e=>{const m=String(e&&(e.message||e.error_description)||e||"");return /Database error saving new user|profiles_username/i.test(m)?"That username is taken. Try another.":/Invalid login/i.test(m)?"That email and password don't match.":/already registered|already exists/i.test(m)?"There's already an account with that email. Sign in instead.":/Password should be/i.test(m)?"Use at least 8 characters for the password.":/rate limit|too many/i.test(m)?"Too many tries. Wait a few minutes and try again.":/fetch|network|offline/i.test(m)?"No internet connection. Connect and try again.":m.replace(/^.*?:\s*/,"")||"Something went wrong. Try again."};
-async function famStart(){lockView(`<h2 id="lockTitle">Household ledger</h2><p class="mut" style="margin:0">Connecting…</p>`);
+async function famStart(){lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Connecting…</p>`);
   try{await sbClient();const{data}=await SB.auth.getSession();if(data.session){ME=data.session.user;return famHouse()}famSignIn()}
-  catch(e){lockView(`<h2 id="lockTitle">Household ledger</h2><p style="margin:0">Family accounts need an internet connection to sign in.</p><button class="btn pri" type="button" id="fRetry">Try again</button><button class="lnk" type="button" id="fLocal">Use on this phone only, without an account</button>`);$("#fRetry").onclick=famStart;$("#fLocal").onclick=goLocal}}
+  catch(e){lockView(`<h2 id="lockTitle">Household Ledger</h2><p style="margin:0">Family accounts need an internet connection to sign in.</p><button class="btn pri" type="button" id="fRetry">Try again</button><button class="lnk" type="button" id="fLocal">Use on this phone only, without an account</button>`);$("#fRetry").onclick=famStart;$("#fLocal").onclick=goLocal}}
 function goLocal(){localStorage.setItem("ledger.localmode","1");showLock()}
 function famSignIn(msg){lockView(`<h2 id="lockTitle">Sign in</h2><p class="mut" style="margin:0">Sign in to your family's shared ledger.</p><form id="fF" style="display:grid;gap:12px"><label>Username or email<input id="fEmail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="fPass" type="password" autocomplete="current-password" required></label><div class="err" id="fErr" aria-live="polite">${esc(msg||"")}</div><button class="btn pri" id="fGo">Sign in</button></form><button class="lnk" type="button" id="fNew">Create an account</button><button class="lnk" type="button" id="fForgot">Forgot password?</button><button class="lnk" type="button" id="fLocal" style="color:var(--mut)">Use on this phone only, without an account</button>`,"#fEmail");
   $("#fNew").onclick=famSignUp;$("#fForgot").onclick=famForgot;$("#fLocal").onclick=goLocal;
@@ -604,9 +634,9 @@ function famForgot(){lockView(`<h2 id="lockTitle">Reset password</h2><form id="r
 function famNewPass(){lockView(`<h2 id="lockTitle">Choose a new password</h2><form id="nF" style="display:grid;gap:12px"><label>New password (8 or more characters)<input id="nP" type="password" minlength="8" autocomplete="new-password" required></label><div class="err" id="nE" aria-live="polite"></div><button class="btn pri" id="nG">Save password</button></form>`,"#nP");
   $("#nF").onsubmit=async e=>{e.preventDefault();const{error}=await SB.auth.updateUser({password:$("#nP").value});if(error){$("#nE").textContent=errMsg(error);return}const{data}=await SB.auth.getUser();ME=data.user;famHouse()}}
 const myName=()=>(ME&&ME.user_metadata&&(ME.user_metadata.name||ME.user_metadata.username))||(ME&&ME.email||"").split("@")[0]||"Me";
-async function famHouse(){lockView(`<h2 id="lockTitle">Household ledger</h2><p class="mut" style="margin:0">Loading your household…</p>`);
+async function famHouse(){lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Loading your household…</p>`);
   const{data,error}=await SB.from("members").select("household_id,role,display_name,households(name)").eq("user_id",ME.id);
-  if(error){lockView(`<h2 id="lockTitle">Household ledger</h2><p>${esc(errMsg(error))}</p><button class="btn pri" id="hR" type="button">Try again</button>`);$("#hR").onclick=famHouse;return}
+  if(error){lockView(`<h2 id="lockTitle">Household Ledger</h2><p>${esc(errMsg(error))}</p><button class="btn pri" id="hR" type="button">Try again</button>`);$("#hR").onclick=famHouse;return}
   const want=localStorage.getItem("ledger.hid"),pick=data.find(m=>m.household_id===want)||(data.length===1?data[0]:null);
   if(pick)return enterHousehold(pick.household_id);
   lockView(`<h2 id="lockTitle">Hi ${esc(myName())}</h2>${data.length?`<p class="mut" style="margin:0">Choose a household</p>${data.map(m=>`<button class="pf" type="button" data-h="${esc(m.household_id)}"><span>${esc(m.households&&m.households.name||"Household")}</span><span class="mut">Open ›</span></button>`).join("")}`:`<p class="mut" style="margin:0">Join your family's household with the code they share, or start a new household.</p>`}
@@ -645,8 +675,8 @@ async function sbPush(){if(!H)return;const ups=[],upb=[],dt=[],db=[],upi=[],di=[
   if(jobs.length)note("")}
 function sbRefetch(now){clearTimeout(sbT);sbT=setTimeout(async()=>{if(saving||pending||Date.now()-lastEdit<1500){return sbRefetch()}try{await sbLoad();render();renderFam()}catch(e){note("Can't reach your household right now: showing the last saved copy.")}},now?50:700)}
 function sbStop(){if(sbChan&&SB){SB.removeChannel(sbChan);sbChan=null}H=null;MEM={}}
-async function enterHousehold(hid){H={id:hid};localStorage.setItem("ledger.hid",hid);lockView(`<h2 id="lockTitle">Household ledger</h2><p class="mut" style="margin:0">Opening your household…</p>`);
-  try{await sbLoad()}catch(e){const c=JSON.parse(localStorage.getItem("ledger.sbcache."+hid)||"null");if(!c){lockView(`<h2 id="lockTitle">Household ledger</h2><p>${esc(errMsg(e))}</p><button class="btn pri" id="eR" type="button">Try again</button>`);$("#eR").onclick=()=>enterHousehold(hid);return}
+async function enterHousehold(hid){H={id:hid};localStorage.setItem("ledger.hid",hid);lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Opening your household…</p>`);
+  try{await sbLoad()}catch(e){const c=JSON.parse(localStorage.getItem("ledger.sbcache."+hid)||"null");if(!c){lockView(`<h2 id="lockTitle">Household Ledger</h2><p>${esc(errMsg(e))}</p><button class="btn pri" id="eR" type="button">Try again</button>`);$("#eR").onclick=()=>enterHousehold(hid);return}
     S=c.S;ACC=c.ACC||{};MEM=c.MEM||{};H.name=c.name;sample=false;note("Offline: showing the last saved copy. Changes need internet.")}
   CUR={mode:"sb",id:hid,name:myName()};KEY=null;$("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=myName()+" · "+(H.name||"Household");month=curM;
   if(!S.tx.length&&!S.bills.length&&!S.items.length)note("Your household ledger is empty. Add income, expenses or bills, and everyone in the household will see them.");else note("");
@@ -665,15 +695,19 @@ function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hi
 
 function openFold(id,on=true){const f=$("#"+id),t=document.querySelector(`.addtog[data-f="${id}"]`);f.classList.toggle("open",on);if(t){t.setAttribute("aria-expanded",on);t.textContent=on?"Close":t.dataset.l}}
 document.querySelectorAll(".addtog").forEach(t=>{t.dataset.l=t.textContent;t.onclick=()=>{const on=!$("#"+t.dataset.f).classList.contains("open");openFold(t.dataset.f,on);if(on)setTimeout(()=>{const i=$("#"+t.dataset.f).querySelector("input:not([type=date]),select");i&&i.focus()},30)}});
+$("#dRange").value=dMode;$("#dCust").hidden=dMode!=="c";
+$("#dRange").onchange=e=>{dMode=e.target.value;try{localStorage.setItem("ledger.drange",dMode)}catch(_){}$("#dCust").hidden=dMode!=="c";if(dMode==="c"&&!$("#dFrom").value){$("#dFrom").value=addM(month,-5);$("#dTo").value=month}renderDash()};
+["dFrom","dTo"].forEach(k=>$("#"+k).onchange=()=>renderDash());
+
 /* ---------- category detail sheet ---------- */
 var shLast=null;
-function openCat(cat){const tx=inM(month).filter(x=>x.type==="out"&&x.cat===cat).sort((a,b)=>a.date<b.date?1:-1),isU=cat==="Utilities",bl=isU?billsM(month):[];
+function openCat(cat){const R=curRange();const tx=inR(R).filter(x=>x.type==="out"&&x.cat===cat).sort((a,b)=>a.date<b.date?1:-1),isU=cat==="Utilities",bl=isU?billsR(R):[];
   const tot=isU?bl.reduce((a,b)=>a+ +b.amount,0):tx.reduce((a,x)=>a+ +x.amount,0);
-  $("#shT").textContent=cat;$("#shSub").textContent=mLabel(month,1);
+  $("#shT").textContent=cat;$("#shSub").textContent=R.lab;
   let h=`<div class="shtot num">${fmt(tot)}</div>`;
-  if(isU){h+=`<ul class="blist">${bl.sort((a,b)=>b.amount-a.amount).map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut",k:""};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${esc(p.k||"")}</span><small>Due ${b.due?+b.due.slice(8)+" "+MN[+b.due.slice(5,7)-1]:"—"}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><small style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600;font-size:13px">${b.paid?"Paid":"Due"}</small></div></li>`}).join("")||'<li class="mut nodot">No bills this month.</li>'}</ul><div class="shacts"><button class="btn pri" type="button" data-go="utilities">Open Utilities</button></div>`}
-  else{const its=(S.items||[]).filter(x=>x.date.slice(0,7)===month);
-    h+=`<p class="mut" style="margin:-8px 0 6px;font-size:14px">${tx.length} entr${tx.length===1?"y":"ies"}</p><ul class="blist">${tx.map(x=>`<li class="nodot"><div class="bl-m"><b>${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}</b><small>${esc(x.note||"No note")}${x.by&&MEM[x.by]?" · "+esc(MEM[x.by]):""}</small></div><div class="bl-r"><b class="num">${fmt2(x.amount)}</b></div></li>`).join("")}</ul>`;
+  if(isU){h+=`<ul class="blist">${(R.single?bl.sort((a,b)=>b.amount-a.amount):bl.sort((a,b)=>a.period===b.period?b.amount-a.amount:a.period<b.period?1:-1)).map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut",k:""};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${R.single?esc(p.k||""):mLabel(b.period)+" "+b.period.slice(2,4)}</span><small>Due ${b.due?+b.due.slice(8)+" "+MN[+b.due.slice(5,7)-1]:"—"}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><small style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600;font-size:13px">${b.paid?"Paid":"Due"}</small></div></li>`}).join("")||'<li class="mut nodot">No bills in this period.</li>'}</ul><div class="shacts"><button class="btn pri" type="button" data-go="utilities">Open Utilities</button></div>`}
+  else{const rset=new Set(R.ms),its=(S.items||[]).filter(x=>rset.has(x.date.slice(0,7)));
+    h+=`<p class="mut" style="margin:-8px 0 6px;font-size:14px">${tx.length} entr${tx.length===1?"y":"ies"}</p><ul class="blist">${tx.map(x=>`<li class="nodot"><div class="bl-m"><b>${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}${R.single?"":" "+x.date.slice(2,4)}</b><small>${esc(x.note||"No note")}${x.by&&MEM[x.by]?" · "+esc(MEM[x.by]):""}</small></div><div class="bl-r"><b class="num">${fmt2(x.amount)}</b></div></li>`).join("")}</ul>`;
     if(its.length&&/grocer|shop|food/i.test(cat)){const byT=new Map(),byI=new Map();for(const x of its){const t=x.type||"Other",k=x.item.toUpperCase();const a=byT.get(t)||{name:t,sum:0,n:0,qty:0};a.sum+=itTot(x);a.n++;byT.set(t,a);const b=byI.get(k)||{name:x.item,sum:0,n:0,qty:0};b.sum+=itTot(x);b.n++;b.qty+=+x.qty||0;byI.set(k,b)}
       h+=`<h3>What you bought, by type</h3><ol class="rank">${rankHtml(byT,99,"type")}</ol><h3>Top items</h3><ol class="rank">${rankHtml(byI,8,"item")}</ol>`}
     h+=`<div class="shacts">${its.length&&/grocer|shop|food/i.test(cat)?'<button class="btn pri" type="button" data-go="items">Open Items</button>':""}<button class="btn" type="button" data-go="transactions" data-cat="${esc(cat)}">Show in Transactions</button></div>`}
@@ -683,9 +717,9 @@ $("#cats").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r
 $("#cats").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCat(r.dataset.cat)}});
 $("#shClose").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
-$("#shBody").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const v=b.dataset.go;$("#sheet").hidden=true;
-  if(v==="transactions"){$("#q").value=b.dataset.cat||"";$("#fType").value="out";$("#fScope").value="m"}
-  if(v==="items"){$("#itScope").value="m"}
+$("#shBody").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const v=b.dataset.go,R0=curRange();$("#sheet").hidden=true;
+  if(v==="transactions"){$("#q").value=b.dataset.cat||"";$("#fType").value="out";$("#fScope").value=R0.single?"m":"a"}
+  if(v==="items"){$("#itScope").value=R0.single?"m":"a"}
   location.hash="#"+v;scrollTo(0,0);render()});
 
 /* ---------- items (receipt lines) ---------- */
