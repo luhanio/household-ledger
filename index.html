@@ -62,7 +62,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 <header>
   <div class="wrap hd">
     <h1>Household ledger</h1>
-    <nav aria-label="Sections"><a href="#dashboard">Dashboard</a><a href="#transactions">Transactions</a><a href="#utilities">Utilities</a></nav>
+    <nav aria-label="Sections"><a href="#dashboard">Dashboard</a><a href="#transactions">Transactions</a><a href="#items">Items</a><a href="#utilities">Utilities</a></nav>
     <div class="mon"><button class="btn" id="mPrev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month"><button class="btn" id="mNext" aria-label="Next month">›</button><button class="btn" id="refresh" type="button" title="Reload saved data and imports">Refresh</button></div>
     <div class="who" id="who" hidden><span id="whoName"></span><button class="btn" id="logout" type="button">Sign out</button></div>
   </div>
@@ -135,6 +135,30 @@ td.r,th.r{text-align:right}
   <div class="scroll"><table class="stack" id="txTable"></table></div>
 </main>
 
+<main class="wrap view" id="v-items" hidden>
+  <h2 style="font-size:36px">Items</h2>
+  <p class="mut" style="font-size:14px;margin:0 0 16px">Each line from a receipt or invoice. Use it to see which items and which kinds of things take most of your money. These details sit alongside your expenses and don't change the dashboard totals.</p>
+  <form class="form" id="itForm">
+    <label>Date<input type="date" id="itDate" required></label>
+    <label>Shop<input id="itShop" maxlength="40" list="itShops" placeholder="e.g. Yuin Mart"></label>
+    <label>Item<input id="itName" maxlength="60" list="itNames" required></label>
+    <label>Type<input id="itType" maxlength="30" list="itTypes" placeholder="e.g. Soft drinks"></label>
+    <label>Qty<input type="number" id="itQty" min="0" step="any" inputmode="decimal" value="1" required></label>
+    <label>Price (MVR)<input type="number" id="itPrice" min="0" step="0.01" inputmode="decimal" required></label>
+    <label>Total (MVR)<input type="number" id="itTotal" min="0" step="0.01" inputmode="decimal" required></label>
+    <label>GST (MVR)<input type="number" id="itGst" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
+    <button class="btn pri" id="itSave">Add item</button>
+  </form>
+  <datalist id="itShops"></datalist><datalist id="itNames"></datalist><datalist id="itTypes"></datalist>
+  <div class="tools"><select id="itScope" aria-label="Period"><option value="m">Selected month</option><option value="y">Last 12 months</option><option value="a">All time</option></select><select id="itShopF" aria-label="Shop"></select><input id="itQ" type="search" placeholder="Search items" aria-label="Search items"><button class="btn" id="itCsv" type="button">Copy as CSV</button></div>
+  <div class="itrep">
+    <section><h3>By type</h3><ol class="rank" id="itByType"></ol></section>
+    <section><h3>Top items</h3><ol class="rank" id="itTop"></ol><button class="lnk" type="button" id="itMore" hidden>Show all items</button></section>
+  </div>
+  <h3 style="margin:28px 0 10px">Item list</h3>
+  <div class="scroll billwide"><table id="itTable"></table></div><ul class="blist" id="itList"></ul>
+</main>
+
 <style>
 .conn{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:16px;margin-bottom:28px}
 .box{border:1px solid var(--rule);border-radius:8px;padding:16px;display:grid;gap:10px;align-content:start}
@@ -156,6 +180,12 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 .pr a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .ok{color:var(--pos)}.warn{color:var(--neg)}
 @media(max-width:640px){.pr{grid-template-columns:minmax(0,1fr)}.pr .acts{justify-content:flex-start}}
+.itrep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:8px}.itrep h3{margin:0 0 10px;font-size:19px}
+@media(max-width:760px){.itrep{grid-template-columns:minmax(0,1fr);gap:20px}}
+.rank{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
+.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.rank li small{grid-column:1/-1;color:var(--mut);font-size:13px}.rank .bar{grid-column:1/-1;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}.rank .bar i{display:block;height:100%;background:var(--teal)}
+.lnk{background:none;border:0;color:var(--teal);font:inherit;font-weight:600;cursor:pointer;padding:8px 0}
 .provsel{display:none}.blist{display:none;list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
 .blist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--rule)}
 .blist .bl-m small{display:block;color:var(--mut);font-size:13px}.blist .bl-r{display:grid;justify-items:end;gap:2px}.blist .bl-r .ib{font-size:13px;font-weight:600;padding:2px 0;min-height:0}
@@ -213,7 +243,7 @@ const mLabel=(m,long)=>{const[y,mo]=m.split("-");return long?["January","Februar
 const fmt=n=>"MVR "+Math.round(n).toLocaleString("en-US");
 const fmt2=n=>Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const uid=()=>Math.random().toString(36).slice(2,10);
-const empty=()=>({tx:[],bills:[],applied:[]});
+const empty=()=>({tx:[],bills:[],items:[],applied:[]});
 
 function makeSample(){let s=7,r=()=>(s=s*16807%2147483647)/2147483647;const st=empty();
   for(let i=11;i>=0;i--){const m=addM(curM,-i),last=m===curM?Number(today.slice(8)):28,d=x=>m+"-"+pad(Math.min(x,last));
@@ -235,7 +265,7 @@ let ACC={},S=makeSample(),sample=true,month=curM,txKind="out",editId=null,provF=
 /* ---------- storage ---------- */
 function note(t,showClear){$("#note").hidden=!t;$("#noteTx").textContent=t||"";$("#clearSample").hidden=!showClear}
 async function flush(){if(saving){pending=true;return}saving=true;
-  try{const body={tx:sample?[]:S.tx,bills:sample?[]:S.bills,applied:sample?[]:(S.applied||[]),accts:ACC,v:1};if(CUR&&CUR.mode==="sb")await sbPush();else if(docRef)await docRef.set(body);else if(useLocal&&CUR)await saveProfile(body)}
+  try{const body={tx:sample?[]:S.tx,bills:sample?[]:S.bills,items:sample?[]:(S.items||[]),applied:sample?[]:(S.applied||[]),accts:ACC,v:1};if(CUR&&CUR.mode==="sb")await sbPush();else if(docRef)await docRef.set(body);else if(useLocal&&CUR)await saveProfile(body)}
   catch(e){note(e&&e.code==="quota_exceeded"?"Storage is full. Delete old entries to keep saving.":"Couldn't save just now. Your changes stay on this screen; they'll retry on your next edit.")}
   saving=false;if(pending){pending=false;flush()}}
 let tmr,lastEdit=0;function save(){lastEdit=Date.now();clearTimeout(tmr);tmr=setTimeout(flush,500)}
@@ -246,7 +276,7 @@ note("Sample figures shown so you can see it working. Your first entry replaces 
   const id=user?await user.id().catch(()=>null):null;
   if(db){impQ=db.collection("imports");impQ.onSnapshot(q=>{imports=q.docs.map(d=>({id:d.id,...d.data()}));checkImports()},()=>{})}
   if(db&&id){docRef=db.doc("data/users/"+id+"/ledger");let to=setTimeout(()=>note("Your saved data can't be reached yet. Showing what's on screen.",sample),10000);
-    docRef.onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to);loaded=true}if(snap.exists){const d=snap.data();if(!saving&&!pending){if(d.accts)ACC={...d.accts};if((d.tx||[]).length||(d.bills||[]).length){S={tx:[...(d.tx||[])],bills:[...(d.bills||[])],applied:[...(d.applied||[])]};sample=false;note("")}render()}checkImports()}},
+    docRef.onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(to);loaded=true}if(snap.exists){const d=snap.data();if(!saving&&!pending){if(d.accts)ACC={...d.accts};if((d.tx||[]).length||(d.bills||[]).length){S={tx:[...(d.tx||[])],bills:[...(d.bills||[])],items:[...(d.items||[])],applied:[...(d.applied||[])]};sample=false;note("")}render()}checkImports()}},
       e=>{clearTimeout(to);docRef=null;useLocal=true;loaded=true;note("Saving to this browser only: the ledger store isn't available here.",sample)});}
   else{useLocal=true;loaded=true;showLock()}})();
 
@@ -414,7 +444,7 @@ async function saveProfile(body){const k=KEY,id=CUR&&CUR.id;if(!k||!id)return;co
 async function openProfile(p,pin){const key=await deriveKey(pin,unb64(p.salt));const raw=JSON.parse(localStorage.getItem("ledger.data."+p.id)||"null");
   if(!raw)throw new Error("missing");const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(raw.iv)},key,unb64(raw.ct));return{key,data:JSON.parse(dec.decode(pt))}}
 function enterProfile(p,key,d){CUR=p;KEY=key;ACC=d.accts&&typeof d.accts==="object"?d.accts:{};
-  if((d.tx||[]).length||(d.bills||[]).length){S={tx:d.tx||[],bills:d.bills||[],applied:[]};sample=false;note("")}else{S=makeSample();sample=true;note("Sample figures shown so you can see it working. Your first entry replaces them.",true)}
+  if((d.tx||[]).length||(d.bills||[]).length||(d.items||[]).length){S={tx:d.tx||[],bills:d.bills||[],items:d.items||[],applied:[]};sample=false;note("")}else{S=makeSample();sample=true;note("Sample figures shown so you can see it working. Your first entry replaces them.",true)}
   $("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=p.name;month=curM;location.hash="#dashboard";render();setTimeout(takeShared,50)}
 function lockNow(){if(tmr){clearTimeout(tmr);flush()}if(CUR&&CUR.mode==="sb"){sbStop();if(SB)SB.auth.signOut().catch(()=>{})}$("#famBox").hidden=true;CUR=null;KEY=null;S=makeSample();sample=true;ACC={};$("#who").hidden=true;render();showLock()}
 function lockView(html,focus){$("#lockbox").innerHTML=html;$("#lock").hidden=false;if(focus)setTimeout(()=>$(focus)?.focus(),30)}
@@ -486,16 +516,18 @@ async function famHouse(){lockView(`<h2 id="lockTitle">Household ledger</h2><p c
   $("#hOut").onclick=async()=>{await SB.auth.signOut();famSignIn()};
   $("#jF").onsubmit=async e=>{e.preventDefault();$("#hErr").textContent="Joining…";const{data:h,error:er}=await SB.rpc("join_household",{p_code:$("#jCode").value,p_display:myName()});if(er){$("#hErr").textContent=errMsg(er);return}enterHousehold(h)};
   $("#cF").onsubmit=async e=>{e.preventDefault();$("#hErr").textContent="Creating…";const{data:h,error:er}=await SB.rpc("create_household",{p_name:$("#cName").value,p_display:myName()});if(er){$("#hErr").textContent=errMsg(er);return}enterHousehold(h)}}
+const itemRow=x=>({id:String(x.id),household_id:H.id,date:x.date,shop:x.shop||"",item:x.item,type:x.type||"",qty:Math.round(+x.qty*1000)/1000,price:Math.round(+x.price*100)/100,total:Math.round(+x.total*100)/100,gst:Math.round(+(x.gst||0)*100)/100,src:x.src||null});
 const txRow=t=>({id:String(t.id),household_id:H.id,type:t.type,date:t.date,amount:Math.round(+t.amount*100)/100,cat:t.cat,note:t.note||""});
 const billRow=b=>({id:String(b.id),household_id:H.id,prov:b.prov,period:b.period,amount:Math.round(+b.amount*100)/100,usage:b.usage===""||b.usage==null?null:+b.usage,due:b.due||null,paid:!!b.paid,src:b.src||null});
 async function sbLoad(){const[hh,mm,tt,bb]=await Promise.all([SB.from("households").select("id,name,accts").eq("id",H.id).single(),SB.from("members").select("user_id,display_name,role").eq("household_id",H.id),SB.from("tx").select("*").eq("household_id",H.id),SB.from("bills").select("*").eq("household_id",H.id)]);
-  for(const r of[hh,mm,tt,bb])if(r.error)throw r.error;
+  for(const r of[hh,mm,tt,bb])if(r.error)throw r.error;const ii=await SB.from("items").select("*").eq("household_id",H.id);const itemRows=ii.error?[]:ii.data;
   H={...H,...hh.data};MEM={};H.members=mm.data;mm.data.forEach(m=>MEM[m.user_id]=m.display_name);H.role=(mm.data.find(m=>m.user_id===ME.id)||{}).role;if(H.role==="admin"){const jc=await SB.rpc("household_code",{h:H.id});H.join_code=jc.error?"":jc.data}else H.join_code="";
-  S={tx:tt.data.map(r=>({id:r.id,type:r.type,date:r.date,amount:+r.amount,cat:r.cat,note:r.note||"",by:r.created_by})),bills:bb.data.map(r=>({id:r.id,prov:r.prov,period:r.period,amount:+r.amount,usage:r.usage==null?"":+r.usage,due:r.due||"",paid:!!r.paid,src:r.src||""})),applied:[]};
+  S={tx:tt.data.map(r=>({id:r.id,type:r.type,date:r.date,amount:+r.amount,cat:r.cat,note:r.note||"",by:r.created_by})),bills:bb.data.map(r=>({id:r.id,prov:r.prov,period:r.period,amount:+r.amount,usage:r.usage==null?"":+r.usage,due:r.due||"",paid:!!r.paid,src:r.src||""})),items:itemRows.map(r=>({id:r.id,date:r.date,shop:r.shop||"",item:r.item,type:r.type||"",qty:+r.qty,price:+r.price,total:+r.total,gst:+r.gst,src:r.src||"",by:r.created_by})),applied:[]};
   ACC=hh.data.accts&&typeof hh.data.accts==="object"?{...hh.data.accts}:{};
-  REMOTE={tx:new Map(S.tx.map(t=>[t.id,JSON.stringify(txRow(t))])),bills:new Map(S.bills.map(b=>[b.id,JSON.stringify(billRow(b))])),accts:JSON.stringify(ACC)};
+  REMOTE={tx:new Map(S.tx.map(t=>[t.id,JSON.stringify(txRow(t))])),bills:new Map(S.bills.map(b=>[b.id,JSON.stringify(billRow(b))])),items:new Map(S.items.map(x=>[x.id,JSON.stringify(itemRow(x))])),accts:JSON.stringify(ACC)};
   sample=false;try{localStorage.setItem("ledger.sbcache."+H.id,JSON.stringify({S,ACC,MEM,name:H.name}))}catch(_){}}
-async function sbPush(){if(!H)return;const ups=[],upb=[],dt=[],db=[];
+async function sbPush(){if(!H)return;const ups=[],upb=[],dt=[],db=[],upi=[],di=[];REMOTE.items=REMOTE.items||new Map();
+  for(const x of S.items||[]){const r=itemRow(x),j=JSON.stringify(r);if(REMOTE.items.get(r.id)!==j)upi.push(r)}const iids=new Set((S.items||[]).map(x=>String(x.id)));for(const k of REMOTE.items.keys())if(!iids.has(k))di.push(k);
   for(const t of S.tx){if(!t.by&&ME)t.by=ME.id;const r=txRow(t),j=JSON.stringify(r);if(REMOTE.tx.get(r.id)!==j)ups.push(r)}
   for(const b of S.bills){const r=billRow(b),j=JSON.stringify(r);if(REMOTE.bills.get(r.id)!==j)upb.push(r)}
   const ids=new Set(S.tx.map(t=>String(t.id))),bids=new Set(S.bills.map(b=>String(b.id)));
@@ -505,6 +537,8 @@ async function sbPush(){if(!H)return;const ups=[],upb=[],dt=[],db=[];
   if(upb.length)jobs.push(SB.from("bills").upsert(upb,{onConflict:"id"}).then(r=>{if(r.error)throw r.error;upb.forEach(x=>REMOTE.bills.set(x.id,JSON.stringify(x)))}));
   if(dt.length)jobs.push(SB.from("tx").delete().in("id",dt).then(r=>{if(r.error)throw r.error;dt.forEach(k=>REMOTE.tx.delete(k))}));
   if(db.length)jobs.push(SB.from("bills").delete().in("id",db).then(r=>{if(r.error)throw r.error;db.forEach(k=>REMOTE.bills.delete(k))}));
+  if(upi.length)jobs.push(SB.from("items").upsert(upi).then(r=>{if(r.error)throw r.error;upi.forEach(x=>REMOTE.items.set(x.id,JSON.stringify(x)))}));
+  if(di.length)jobs.push(SB.from("items").delete().in("id",di).then(r=>{if(r.error)throw r.error;di.forEach(k=>REMOTE.items.delete(k))}));
   if(aj!==REMOTE.accts)jobs.push(SB.from("households").update({accts:ACC}).eq("id",H.id).then(r=>{if(r.error)throw r.error;REMOTE.accts=aj}));
   try{await Promise.all(jobs)}catch(e){toast(/duplicate|unique/i.test(String(e.message))?"Someone in your household already added that bill. Refreshing…":"Not saved: "+errMsg(e));sbRefetch(true);return}
   if(jobs.length)note("")}
@@ -514,8 +548,8 @@ async function enterHousehold(hid){H={id:hid};localStorage.setItem("ledger.hid",
   try{await sbLoad()}catch(e){const c=JSON.parse(localStorage.getItem("ledger.sbcache."+hid)||"null");if(!c){lockView(`<h2 id="lockTitle">Household ledger</h2><p>${esc(errMsg(e))}</p><button class="btn pri" id="eR" type="button">Try again</button>`);$("#eR").onclick=()=>enterHousehold(hid);return}
     S=c.S;ACC=c.ACC||{};MEM=c.MEM||{};H.name=c.name;sample=false;note("Offline: showing the last saved copy. Changes need internet.")}
   CUR={mode:"sb",id:hid,name:myName()};KEY=null;$("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=myName()+" · "+(H.name||"Household");month=curM;
-  if(!S.tx.length&&!S.bills.length)note("Your household ledger is empty. Add income, expenses or bills, and everyone in the household will see them.");else note("");
-  if(sbChan)SB.removeChannel(sbChan);sbChan=SB.channel("h-"+hid).on("postgres_changes",{event:"*",schema:"public",table:"tx",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"bills",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"members",filter:"household_id=eq."+hid},()=>sbRefetch()).subscribe();
+  if(!S.tx.length&&!S.bills.length&&!S.items.length)note("Your household ledger is empty. Add income, expenses or bills, and everyone in the household will see them.");else note("");
+  if(sbChan)SB.removeChannel(sbChan);sbChan=SB.channel("h-"+hid).on("postgres_changes",{event:"*",schema:"public",table:"tx",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"bills",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"items",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"members",filter:"household_id=eq."+hid},()=>sbRefetch()).subscribe();
   location.hash="#dashboard";render();renderFam();setTimeout(takeShared,50)}
 function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hidden=true;return}$("#privNote").textContent="Everyone in your household sees and edits these bills. Nobody outside it can see them.";box.hidden=false;const admin=H.role==="admin";
   box.innerHTML=`<h3>Household: ${esc(H.name||"")}</h3><p class="mut" style="margin:0">Everyone below sees and edits the same ledger, each with their own sign-in.</p>
@@ -528,17 +562,46 @@ function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hi
   $("#hName").onclick=()=>{$("#hSt").innerHTML=`<form id="nmF" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input id="nmI" maxlength="40" value="${esc(myName())}" style="width:auto;flex:1 1 10em"><button class="btn pri">Save</button></form>`;$("#nmF").onsubmit=async e=>{e.preventDefault();const v=$("#nmI").value.trim();if(!v)return;await SB.auth.updateUser({data:{name:v}});const{data}=await SB.auth.getUser();ME=data.user;await SB.rpc("rename_me",{h:H.id,p_display:v});$("#whoName").textContent=v+" · "+H.name;sbRefetch(true);$("#hSt").textContent="Name saved."}};
   $("#hLeave").onclick=async e=>{const b=e.currentTarget;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to leave";return}const{error}=await SB.from("members").delete().eq("household_id",H.id).eq("user_id",ME.id);if(error)return toast(errMsg(error));localStorage.removeItem("ledger.hid");try{localStorage.removeItem("ledger.sbcache."+H.id)}catch(_){}sbStop();CUR=null;$("#who").hidden=true;$("#famBox").hidden=true;S=makeSample();sample=true;render();famHouse()}}
 
+/* ---------- items (receipt lines) ---------- */
+var IT_TYPES=["Chocolate & sweets","Soft drinks & juice","Snacks & chips","Noodles & instant food","Chicken & meat","Bread & bakery","Dairy & eggs","Pantry & cooking","Fruit & vegetables","Household & cleaning","Personal care","Other"];
+var itAll=false;
+function itTot(x){return (+x.total||0)+(+x.gst||0)}
+function itRows(){const sc=$("#itScope").value,sh=$("#itShopF").value,q=$("#itQ").value.toLowerCase(),lo=addM(month,-11);
+  return (S.items||[]).filter(x=>(sc==="a"||(sc==="m"?x.date.slice(0,7)===month:x.date.slice(0,7)>=lo&&x.date.slice(0,7)<=month))&&(!sh||x.shop===sh)&&(!q||(x.item+" "+x.type+" "+x.shop).toLowerCase().includes(q))).sort((a,b)=>a.date===b.date?(a.item<b.item?-1:1):a.date<b.date?1:-1)}
+function rankHtml(groups,limit,unit){const arr=[...groups.values()].sort((a,b)=>b.sum-a.sum),max=arr.length?arr[0].sum:1,tot=arr.reduce((a,g)=>a+g.sum,0);
+  return (arr.slice(0,limit).map(g=>`<li><span>${esc(g.name)}</span><b class="num">${fmt2(g.sum)}</b><span class="bar"><i style="width:${Math.max(2,g.sum/max*100).toFixed(1)}%"></i></span><small>${Math.round(g.sum/tot*100)}% · ${unit==="type"?g.n+" item"+(g.n>1?"s":""):"qty "+(+g.qty.toFixed(2))+" · bought "+g.n+" time"+(g.n>1?"s":"")}</small></li>`).join("")||'<li class="mut">No items in this period.</li>')}
+function renderItems(){if(!$("#itTable"))return;const all=S.items||[];
+  const shops=[...new Set(all.map(x=>x.shop).filter(Boolean))].sort(),cur=$("#itShopF").value;
+  $("#itShopF").innerHTML='<option value="">All shops</option>'+shops.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
+  $("#itShops").innerHTML=shops.map(v=>`<option value="${esc(v)}">`).join("");
+  $("#itNames").innerHTML=[...new Set(all.map(x=>x.item))].sort().map(v=>`<option value="${esc(v)}">`).join("");
+  $("#itTypes").innerHTML=[...new Set([...IT_TYPES,...all.map(x=>x.type).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join("");
+  const r=itRows(),byT=new Map(),byI=new Map();
+  for(const x of r){const t=x.type||"Other",k=x.item.toUpperCase();const a=byT.get(t)||{name:t,sum:0,n:0,qty:0};a.sum+=itTot(x);a.n++;byT.set(t,a);const b=byI.get(k)||{name:x.item,sum:0,n:0,qty:0};b.sum+=itTot(x);b.n++;b.qty+=+x.qty||0;byI.set(k,b)}
+  $("#itByType").innerHTML=rankHtml(byT,99,"type");$("#itTop").innerHTML=rankHtml(byI,itAll?9999:15,"item");$("#itMore").hidden=byI.size<=15;$("#itMore").textContent=itAll?"Show top 15 only":`Show all ${byI.size} items`;
+  const sum=r.reduce((a,x)=>a+itTot(x),0),gst=r.reduce((a,x)=>a+(+x.gst||0),0);
+  $("#itTable").innerHTML=`<thead><tr><th>Date</th><th>Item</th><th>Type</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th><th class="r">GST</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date)}</td><td>${esc(x.item)}${x.shop?` <span class="mut" style="font-size:13px">· ${esc(x.shop)}</span>`:""}</td><td class="mut">${esc(x.type||"—")}</td><td class="r num">${+(+x.qty).toFixed(3)}</td><td class="r num">${fmt2(x.price)}</td><td class="r num">${fmt2(x.total)}</td><td class="r num mut">${x.gst?fmt2(x.gst):"—"}</td><td class="r"><button class="ib" data-xi="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="8" class="mut">No items in this period. Add one above, or ask Claude to read a receipt into it.</td></tr>'}</tbody><tfoot><tr><td colspan="5"><b>${r.length} items</b></td><td class="r num" colspan="2"><b>MVR ${fmt2(sum)}</b> <span class="mut" style="font-size:13px">incl. GST ${fmt2(gst)}</span></td><td></td></tr></tfoot>`;
+  $("#itList").innerHTML=(r.map(x=>`<li><span></span><div class="bl-m"><b>${esc(x.item)}</b><small>${esc(x.date.slice(8)*1+" "+MN[+x.date.slice(5,7)-1])} · ${esc(x.type||"Other")} · ${+(+x.qty).toFixed(3)} × ${fmt2(x.price)}</small></div><div class="bl-r"><b class="num">${fmt2(itTot(x))}</b>${x.gst?`<small class="mut" style="font-size:12px">GST ${fmt2(x.gst)}</small>`:""}</div><button class="ib bl-x" data-xi="${esc(x.id)}" aria-label="Delete ${esc(x.item)}">✕</button></li>`).join("")||'<li class="mut">No items in this period.</li>')+`<li class="bl-t"><b>${r.length} items</b><b class="num">MVR ${fmt2(sum)}</b></li>`}
+["itScope","itShopF"].forEach(k=>$("#"+k).onchange=renderItems);$("#itQ").oninput=renderItems;$("#itMore").onclick=()=>{itAll=!itAll;renderItems()};
+const itCalc=()=>{const q=parseFloat($("#itQty").value),p=parseFloat($("#itPrice").value);if(q>=0&&p>=0)$("#itTotal").value=(Math.round(q*p*100)/100).toFixed(2)};$("#itQty").oninput=itCalc;$("#itPrice").oninput=itCalc;
+$("#itName").onchange=()=>{const v=$("#itName").value.trim().toUpperCase(),m=[...(S.items||[])].reverse().find(x=>x.item.toUpperCase()===v);if(m){if(!$("#itType").value)$("#itType").value=m.type||"";if(!$("#itPrice").value){$("#itPrice").value=m.price;itCalc()}}};
+$("#itForm").onsubmit=e=>{e.preventDefault();const x={id:uid(),date:$("#itDate").value,shop:$("#itShop").value.trim(),item:$("#itName").value.trim(),type:$("#itType").value.trim(),qty:parseFloat($("#itQty").value)||0,price:parseFloat($("#itPrice").value)||0,total:parseFloat($("#itTotal").value)||0,gst:parseFloat($("#itGst").value)||0,src:"manual"};if(!x.item||!x.date)return;
+  mutate(s=>{s.items=s.items||[];s.items.push(x)});const keep={d:x.date,s:x.shop};$("#itForm").reset();$("#itDate").value=keep.d;$("#itShop").value=keep.s;$("#itQty").value=1;$("#itName").focus();toast("Item added")};
+const itDel=e=>{const b=e.target.closest("button[data-xi]");if(!b)return;const i=(S.items||[]).findIndex(y=>y.id===b.dataset.xi);if(i<0)return;const x=S.items[i];mutate(s=>s.items.splice(i,1));toast("Item deleted",()=>mutate(s=>s.items.splice(i,0,x)))};$("#itTable").onclick=itDel;$("#itList").onclick=itDel;
+$("#itCsv").onclick=async()=>{const r=itRows(),q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';const csv=["Date,Shop,Item,Type,Qty,Price,Total,GST,Total incl GST",...r.map(x=>[x.date,q(x.shop),q(x.item),q(x.type),x.qty,x.price,x.total,x.gst||0,itTot(x).toFixed(2)].join(","))].join("\n");try{await navigator.clipboard.writeText(csv);toast(r.length+" items copied as CSV")}catch(_){toast("Copy blocked by the browser")}};
+$("#itDate").value=today;
+
 /* ---------- shared message (Android share to Ledger) ---------- */
 try{const q=new URLSearchParams(location.search),sh=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");if(sh){sessionStorage.setItem("ledger.shared",sh);history.replaceState(null,"",location.pathname+"#utilities")}}catch(_){}
 function takeShared(){try{const sh=sessionStorage.getItem("ledger.shared");if(sh&&$("#lpaste")){sessionStorage.removeItem("ledger.shared");location.hash="#utilities";$("#lpaste").value=sh;showPreview(sh);$("#lpaste").scrollIntoView({block:"center"})}}catch(_){}}
 
 /* ---------- offline file ---------- */
 if(!window.claude){document.querySelectorAll(".cloud").forEach(e=>e.remove());$("#refresh").hidden=true;document.querySelectorAll(".offline").forEach(e=>e.hidden=false);
-  $("#bkDown").onclick=()=>{const d=JSON.stringify({app:"household-ledger",v:1,saved:new Date().toISOString(),tx:sample?[]:S.tx,bills:sample?[]:S.bills,accts:ACC},null,1);
+  $("#bkDown").onclick=()=>{const d=JSON.stringify({app:"household-ledger",v:1,saved:new Date().toISOString(),tx:sample?[]:S.tx,bills:sample?[]:S.bills,items:sample?[]:(S.items||[]),accts:ACC},null,1);
     const file=new File([d],"x.json",{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){const fn2="Household Ledger backup "+(CUR?CUR.name.replace(/[^\w ]/g,"")+" ":"")+today+".json";navigator.share({files:[new File([d],fn2,{type:"application/json"})],title:fn2}).then(()=>$("#bkSt").textContent="Backup shared. Save it to Files, Drive or WhatsApp.").catch(()=>{});return}
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d],{type:"application/json"}));a.download="Household Ledger backup "+(CUR?CUR.name.replace(/[^\w ]/g,"")+" ":"")+today+".json";document.body.appendChild(a);a.click();a.remove();$("#bkSt").textContent="Backup downloaded."};
   $("#bkUp").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!CUR){$("#bkSt").textContent="Sign in first.";return}try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx)||!Array.isArray(d.bills))throw 0;
-    S={tx:d.tx.filter(x=>x&&x.id&&x.date),bills:d.bills.filter(x=>x&&x.id&&x.period),applied:[]};ACC=d.accts&&typeof d.accts==="object"?d.accts:{};sample=false;note("Saved in this browser only.");save();render();$("#bkSt").textContent=`Restored ${S.tx.length} entries and ${S.bills.length} bills.`}
+    S={tx:d.tx.filter(x=>x&&x.id&&x.date),bills:d.bills.filter(x=>x&&x.id&&x.period),items:(Array.isArray(d.items)?d.items:[]).filter(x=>x&&x.id&&x.date&&x.item),applied:[]};ACC=d.accts&&typeof d.accts==="object"?d.accts:{};sample=false;if(!(CUR&&CUR.mode==="sb"))note("Saved in this browser only.");save();render();$("#bkSt").textContent=`Restored ${S.tx.length} entries, ${S.bills.length} bills and ${S.items.length} items.`}
     catch(_){$("#bkSt").textContent="That file isn't a ledger backup."}e.target.value=""}}
 
 /* ---------- installed app ---------- */
@@ -548,9 +611,9 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
 /* ---------- shell ---------- */
 let undoFn=null,tt;function toast(t,undo){$("#toastTx").textContent=t;undoFn=undo||null;$("#toastUndo").hidden=!undo;$("#toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("#toast").hidden=true,5000)}
 $("#toastUndo").onclick=()=>{undoFn&&undoFn();$("#toast").hidden=true};
-const VIEWS=["dashboard","transactions","utilities"];
+const VIEWS=["dashboard","transactions","items","utilities"];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";VIEWS.forEach(n=>$("#v-"+n).hidden=n!==v);document.querySelectorAll("nav a").forEach(a=>{if(a.getAttribute("href")==="#"+v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});render()}
-function render(){$("#month").value=month;renderDash();renderTx();renderUtil()}
+function render(){$("#month").value=month;renderDash();renderTx();renderItems();renderUtil()}
 $("#month").onchange=e=>{if(e.target.value){month=e.target.value;$("#bPer").value=month;render()}};
 $("#mPrev").onclick=()=>{month=addM(month,-1);render()};$("#mNext").onclick=()=>{month=addM(month,1);render()};
 addEventListener("hashchange",route);
