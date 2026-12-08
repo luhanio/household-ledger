@@ -89,7 +89,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
 .uc .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700}
 .uc .big{font-size:28px}.uc svg{width:100%;height:36px;display:block}
 .uc .s{font-size:13px;color:var(--mut)}
-.recent{margin-top:36px}
+.recent{margin-top:36px}.srccat{font-size:13px;margin-left:4px}
 </style>
 <main class="wrap view" id="v-dashboard">
   <div class="dtop"><h2 class="find" id="finding">This month</h2>
@@ -104,7 +104,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
     <section><h2 style="font-size:22px">Where it went</h2><ul class="cats" id="cats"></ul></section>
   </div>
   <section><h2 style="font-size:22px;margin-top:36px;margin-bottom:0" id="utilHead">Utilities this month</h2><div class="utils" id="utilCards" style="margin-top:14px"></div></section>
-  <section class="recent"><h2 style="font-size:22px">Latest entries</h2><div class="scroll"><table id="recent"></table></div></section>
+  <section class="recent"><h2 style="font-size:22px">Income sources</h2><ul class="cats srcs" id="srcs"></ul></section>
 </main>
 
 <style>
@@ -333,7 +333,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script>
-var START="2026-01";function clM(m){return m<START?START:m}
+var START="2026-01";function srcOf(x){const n=(x.note||"").trim();let m;if(/\bHDC\b/i.test(n))return"HDC";if(m=n.match(/^salary from\s+(.+?)\s*(\(|$)/i))return m[1];if(m=n.match(/^from\s+(.+?)\s*(\(|$)/i))return m[1];return x.cat||"Other"}function clM(m){return m<START?START:m}
 {
 const P={stelco:{n:"STELCO",k:"Electricity",u:"kWh",c:"--el"},mwsc:{n:"MWSC",k:"Water",u:"m³",c:"--wa"},ooredoo:{n:"Ooredoo",k:"Mobile",u:"GB",c:"--oo",idl:"Mobile nos.",ph:"Mobile numbers"},dhiraagu:{n:"Dhiraagu",k:"Fibre internet",u:"GB",c:"--dh"},wamco:{n:"WAMCO",k:"Waste",u:"",c:"--wm"}};
 const CAT={in:["Salary","Family funds","Business","Freelance","Rent received","Other income"],out:["Rent","Groceries","Dining out","Transport","Health","Education","Family support","Allowance to Wife","Shopping","Loan / EMI","Savings transfer","Other"]};
@@ -428,8 +428,9 @@ function renderDash(){const R=curRange(),n=R.ms.length,prevMs0=R.single?[addM(R.
     const st=cur?(cur.paid?'<span class="pill">Paid</span>':`<span class="pill" style="color:var(--neg)">Due ${cur.due?esc(cur.due.slice(8)+" "+mLabel(cur.due.slice(0,7))):""}</span>`):'<span class="pill">No bill yet</span>';
     const ch=cur&&prev?`${cur.amount>=prev.amount?'<span class="dn">▲':'<span class="up">▼'} ${fmt(Math.abs(cur.amount-prev.amount))}</span> vs last month`:"&nbsp;";
     return`<div class="uc" style="--c:var(${v.c})"><div class="t"><span>${v.n}</span><span class="mut" style="font-weight:500;font-size:13px">${v.k}</span></div>${ACC[k]?`<div class="s">${v.idl||"Acct"} ${esc(ACC[k])}</div>`:""}<div class="big num">${cur?fmt(cur.amount):"—"}</div><div class="s">${cur&&cur.usage&&v.u?esc(cur.usage)+" "+v.u+" · ":""}${st}</div><svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${last6.length>1?`<polyline points="${pts}" fill="none" stroke="var(${v.c})" stroke-width="2" vector-effect="non-scaling-stroke"/>`:""}</svg><div class="s">${ch}</div></div>`}).join("")}
-  const r=[...S.tx].sort((a,b)=>a.date<b.date?1:-1).slice(0,6);
-  $("#recent").innerHTML=`<thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Amount</th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${esc(x.date.slice(8))} ${mLabel(x.date.slice(0,7))}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.note)}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td></tr>`).join("")}</tbody>`;
+  const bs={};let ti=0;inR(R).filter(x=>x.type==="in").forEach(x=>{const k=srcOf(x);(bs[k]=bs[k]||{v:0,cat:x.cat}).v+= +x.amount;ti+= +x.amount});
+  const srows=Object.entries(bs).sort((a,b)=>b[1].v-a[1].v),smx=srows[0]?.[1].v||1;
+  $("#srcs").innerHTML=srows.length?srows.map(([k,o])=>`<li class="catrow" tabindex="0" role="button" data-src="${esc(k)}" aria-label="${esc(k)}: ${fmt(o.v)}. Show details"><span>${esc(k)}${o.cat!==k?` <span class="mut srccat">${esc(o.cat)}</span>`:""}</span><span class="num">${fmt(o.v)} <span class="mut">${(o.v/ti*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(o.v/smx*100).toFixed(1)}%"></b></span></li>`).join(""):`<li class="mut">No income ${R.single?"this month":"in this period"}.</li>`;
   draw()}
 const svg=$("#chart");
 function draw(){if($("#v-dashboard").hidden)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
@@ -714,13 +715,19 @@ function openCat(cat){const R=curRange();const tx=inR(R).filter(x=>x.type==="out
       h+=`<h3>What you bought, by type</h3><ol class="rank">${rankHtml(byT,99,"type")}</ol><h3>Top items</h3><ol class="rank">${rankHtml(byI,8,"item")}</ol>`}
     h+=`<div class="shacts">${its.length&&/grocer|shop|food/i.test(cat)?'<button class="btn pri" type="button" data-go="items">Open Items</button>':""}<button class="btn" type="button" data-go="transactions" data-cat="${esc(cat)}">Show in Transactions</button></div>`}
   $("#shBody").innerHTML=h;shLast=document.activeElement;$("#sheet").hidden=false;$("#shClose").focus()}
+function openSrc(src){const R=curRange();const tx=inR(R).filter(x=>x.type==="in"&&srcOf(x)===src).sort((a,b)=>a.date<b.date?1:-1),tot=tx.reduce((a,x)=>a+ +x.amount,0);
+  $("#shT").textContent=src;$("#shSub").textContent=R.lab;
+  $("#shBody").innerHTML=`<div class="shtot num up">${fmt(tot)}</div><p class="mut" style="margin:-8px 0 6px;font-size:14px">${tx.length} payment${tx.length===1?"":"s"}${tx.length>1&&!R.single?` · avg ${fmt(tot/tx.length)}`:""}</p><ul class="blist">${tx.map(x=>`<li class="nodot"><div class="bl-m"><b>${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}${R.single?"":" "+x.date.slice(2,4)}</b><small>${esc(x.cat)}${x.note?" · "+esc(x.note):""}</small></div><div class="bl-r"><b class="num up">+${fmt2(x.amount)}</b></div></li>`).join("")}</ul><div class="shacts"><button class="btn" type="button" data-go="transactions" data-type="in" data-q="${esc(/^(HDC)$/.test(src)||tx.some(x=>(x.note||"").includes(src))?src:tx[0]?.cat||src)}">Show in Transactions</button></div>`;
+  shLast=document.activeElement;$("#sheet").hidden=false;$("#shClose").focus()}
+$("#srcs").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openSrc(r.dataset.src)});
+$("#srcs").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openSrc(r.dataset.src)}});
 function closeSheet(){$("#sheet").hidden=true;if(shLast&&shLast.focus)shLast.focus()}
 $("#cats").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openCat(r.dataset.cat)});
 $("#cats").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCat(r.dataset.cat)}});
 $("#shClose").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
 $("#shBody").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const v=b.dataset.go,R0=curRange();$("#sheet").hidden=true;
-  if(v==="transactions"){$("#q").value=b.dataset.cat||"";$("#fType").value="out";$("#fScope").value=R0.single?"m":"a"}
+  if(v==="transactions"){$("#q").value=b.dataset.q||b.dataset.cat||"";$("#fType").value=b.dataset.type||"out";$("#fScope").value=R0.single?"m":"a"}
   if(v==="items"){$("#itScope").value=R0.single?"m":"a"}
   location.hash="#"+v;scrollTo(0,0);render()});
 
