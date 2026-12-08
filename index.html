@@ -306,6 +306,23 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 }
 @media(max-width:360px){.hd h1{font-size:20px}.kpi .big{font-size:21px}.uc .big{font-size:19px}nav a{font-size:11px}}
 </style>
+
+<style>
+.catrow{cursor:pointer;border-radius:4px}.catrow:hover{background:var(--soft)}.catrow:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.chev{color:var(--mut);margin-left:8px;font-size:18px;line-height:1}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:24px}
+.sheetbox{background:var(--bg);color:var(--ink);width:min(620px,100%);max-height:86vh;overflow:auto;border-radius:12px;border:1px solid var(--rule);padding:20px 20px 24px}
+.shhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;position:sticky;top:-20px;background:var(--bg);padding-top:4px;z-index:1}
+.shhead h2{font-size:28px;margin:0 0 4px}.shhead p{margin:0;font-size:14px}
+.shtot{font-family:"Libre Caslon Text",Georgia,serif;font-size:34px;margin:4px 0 16px}
+.sheet h3{font-size:17px;margin:22px 0 8px}
+.shacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.sheet .blist{display:block}
+.sheet .blist li{grid-template-columns:auto minmax(0,1fr) auto}
+.sheet .blist li.nodot{grid-template-columns:minmax(0,1fr) auto}
+@media(max-width:700px){.sheet{place-items:end stretch;padding:0}.sheetbox{width:100%;max-height:88vh;border-radius:16px 16px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));border-bottom:0}.shhead{top:-16px}.shhead h2{font-size:25px}.shtot{font-size:30px}}
+</style>
+<div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shhead"><div><h2 id="shT"></h2><p class="mut" id="shSub"></p></div><button class="btn" type="button" id="shClose">Close</button></div><div id="shBody"></div></div></div>
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
 <script>
@@ -375,7 +392,7 @@ function renderDash(){const t=totals(month),p=totals(addM(month,-1)),rate=t.inc?
     .map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="big num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
   const by={};inM(month).filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+ +x.amount);if(t.ub)by["Utilities"]=t.ub;
   const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
-  $("#cats").innerHTML=rows.length?rows.map(([c,v])=>`<li><span>${esc(c)}</span><span class="num">${fmt(v)} <span class="mut">${(v/t.out*100).toFixed(0)}%</span></span><span class="bar"><b style="width:${(v/mx*100).toFixed(1)}%"></b></span></li>`).join(""):'<li class="mut">No spending this month.</li>';
+  $("#cats").innerHTML=rows.length?rows.map(([c,v])=>`<li class="catrow" tabindex="0" role="button" data-cat="${esc(c)}" aria-label="${esc(c)}: ${fmt(v)}. Show details"><span>${esc(c)}</span><span class="num">${fmt(v)} <span class="mut">${(v/t.out*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(v/mx*100).toFixed(1)}%"></b></span></li>`).join(""):'<li class="mut">No spending this month.</li>';
   $("#utilCards").innerHTML=Object.entries(P).map(([k,v])=>{const hist=S.bills.filter(b=>b.prov===k&&b.period<=month).sort((a,b)=>a.period<b.period?-1:1),cur=hist.find(b=>b.period===month),prev=hist.filter(b=>b.period<month).pop(),last6=hist.slice(-6);
     const mxs=Math.max(...last6.map(b=>+b.amount),1),mns=Math.min(...last6.map(b=>+b.amount),0)*0;const pts=last6.map((b,i)=>`${(last6.length>1?i/(last6.length-1):.5)*100},${34-(b.amount-mns)/(mxs-mns||1)*30}`).join(" ");
     const st=cur?(cur.paid?'<span class="pill">Paid</span>':`<span class="pill" style="color:var(--neg)">Due ${cur.due?esc(cur.due.slice(8)+" "+mLabel(cur.due.slice(0,7))):""}</span>`):'<span class="pill">No bill yet</span>';
@@ -648,6 +665,29 @@ function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hi
 
 function openFold(id,on=true){const f=$("#"+id),t=document.querySelector(`.addtog[data-f="${id}"]`);f.classList.toggle("open",on);if(t){t.setAttribute("aria-expanded",on);t.textContent=on?"Close":t.dataset.l}}
 document.querySelectorAll(".addtog").forEach(t=>{t.dataset.l=t.textContent;t.onclick=()=>{const on=!$("#"+t.dataset.f).classList.contains("open");openFold(t.dataset.f,on);if(on)setTimeout(()=>{const i=$("#"+t.dataset.f).querySelector("input:not([type=date]),select");i&&i.focus()},30)}});
+/* ---------- category detail sheet ---------- */
+var shLast=null;
+function openCat(cat){const tx=inM(month).filter(x=>x.type==="out"&&x.cat===cat).sort((a,b)=>a.date<b.date?1:-1),isU=cat==="Utilities",bl=isU?billsM(month):[];
+  const tot=isU?bl.reduce((a,b)=>a+ +b.amount,0):tx.reduce((a,x)=>a+ +x.amount,0);
+  $("#shT").textContent=cat;$("#shSub").textContent=mLabel(month,1);
+  let h=`<div class="shtot num">${fmt(tot)}</div>`;
+  if(isU){h+=`<ul class="blist">${bl.sort((a,b)=>b.amount-a.amount).map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut",k:""};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${esc(p.k||"")}</span><small>Due ${b.due?+b.due.slice(8)+" "+MN[+b.due.slice(5,7)-1]:"—"}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><small style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600;font-size:13px">${b.paid?"Paid":"Due"}</small></div></li>`}).join("")||'<li class="mut nodot">No bills this month.</li>'}</ul><div class="shacts"><button class="btn pri" type="button" data-go="utilities">Open Utilities</button></div>`}
+  else{const its=(S.items||[]).filter(x=>x.date.slice(0,7)===month);
+    h+=`<p class="mut" style="margin:-8px 0 6px;font-size:14px">${tx.length} entr${tx.length===1?"y":"ies"}</p><ul class="blist">${tx.map(x=>`<li class="nodot"><div class="bl-m"><b>${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}</b><small>${esc(x.note||"No note")}${x.by&&MEM[x.by]?" · "+esc(MEM[x.by]):""}</small></div><div class="bl-r"><b class="num">${fmt2(x.amount)}</b></div></li>`).join("")}</ul>`;
+    if(its.length&&/grocer|shop|food/i.test(cat)){const byT=new Map(),byI=new Map();for(const x of its){const t=x.type||"Other",k=x.item.toUpperCase();const a=byT.get(t)||{name:t,sum:0,n:0,qty:0};a.sum+=itTot(x);a.n++;byT.set(t,a);const b=byI.get(k)||{name:x.item,sum:0,n:0,qty:0};b.sum+=itTot(x);b.n++;b.qty+=+x.qty||0;byI.set(k,b)}
+      h+=`<h3>What you bought, by type</h3><ol class="rank">${rankHtml(byT,99,"type")}</ol><h3>Top items</h3><ol class="rank">${rankHtml(byI,8,"item")}</ol>`}
+    h+=`<div class="shacts">${its.length&&/grocer|shop|food/i.test(cat)?'<button class="btn pri" type="button" data-go="items">Open Items</button>':""}<button class="btn" type="button" data-go="transactions" data-cat="${esc(cat)}">Show in Transactions</button></div>`}
+  $("#shBody").innerHTML=h;shLast=document.activeElement;$("#sheet").hidden=false;$("#shClose").focus()}
+function closeSheet(){$("#sheet").hidden=true;if(shLast&&shLast.focus)shLast.focus()}
+$("#cats").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openCat(r.dataset.cat)});
+$("#cats").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCat(r.dataset.cat)}});
+$("#shClose").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
+$("#shBody").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const v=b.dataset.go;$("#sheet").hidden=true;
+  if(v==="transactions"){$("#q").value=b.dataset.cat||"";$("#fType").value="out";$("#fScope").value="m"}
+  if(v==="items"){$("#itScope").value="m"}
+  location.hash="#"+v;scrollTo(0,0);render()});
+
 /* ---------- items (receipt lines) ---------- */
 var IT_TYPES=["Chocolate & sweets","Soft drinks & juice","Snacks & chips","Noodles & instant food","Chicken & meat","Bread & bakery","Dairy & eggs","Pantry & cooking","Fruit & vegetables","Household & cleaning","Personal care","Other"];
 var itAll=false;
