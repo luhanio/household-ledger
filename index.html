@@ -101,7 +101,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
       <div class="leg"><span><i style="background:var(--teal)"></i>Income</span><span><i style="background:var(--mut)"></i>Expenses</span><span><i style="background:var(--ink);border-radius:50%"></i>Net</span></div>
       <div class="fig"><svg id="chart" role="img" aria-label="Income and expenses over twelve months"></svg></div>
     </section>
-    <section><h2 style="font-size:22px">Where it went</h2><ul class="cats" id="cats"></ul></section>
+    <section><h2 style="font-size:22px">Where it went</h2><ul class="cats" id="cats"></ul><div id="unpaid"></div></section>
   </div>
   <section><h2 style="font-size:22px;margin-top:36px;margin-bottom:0" id="utilHead">Utilities this month</h2><div class="utils" id="utilCards" style="margin-top:14px"></div></section>
   <section class="recent"><h2 style="font-size:22px">Income sources</h2><ul class="cats srcs" id="srcs"></ul></section>
@@ -134,9 +134,10 @@ td.r,th.r{text-align:right}
     <label>Date<input type="date" id="txDate" required></label>
     <label class="wide">Category<select id="txCat"></select></label>
     <label class="wide" id="txCatNewL" hidden>New category name<input id="txCatNew" maxlength="30" placeholder="e.g. Side business"></label>
+    <label class="chk wide" id="txUnpaidL"><input type="checkbox" id="txUnpaid"> Not paid yet</label>
     <div class="wide" style="display:flex;gap:8px"><button class="btn pri" id="txSave" style="flex:1">Add</button><button class="btn" type="button" id="txCancel" hidden>Cancel</button></div>
   </form>
-  <div class="tools"><input id="q" type="search" placeholder="Search notes and categories" aria-label="Search"><select id="fType" aria-label="Filter type"><option value="">All types</option><option value="in">Income</option><option value="out">Expenses</option></select><select id="fScope" aria-label="Period"><option value="m">Selected month</option><option value="y">Last 12 months</option><option value="a">All time</option></select><button class="btn" id="copyCsv" type="button">Copy as CSV</button></div>
+  <div class="tools"><input id="q" type="search" placeholder="Search notes and categories" aria-label="Search"><select id="fType" aria-label="Filter type"><option value="">All types</option><option value="in">Income</option><option value="out">Expenses</option><option value="unpaid">Not paid yet</option></select><select id="fScope" aria-label="Period"><option value="m">Selected month</option><option value="y">Last 12 months</option><option value="a">All time</option></select><button class="btn" id="copyCsv" type="button">Copy as CSV</button></div>
   <div class="scroll billwide"><table id="txTable"></table></div><ul class="blist txl" id="txList"></ul>
 </main>
 
@@ -342,6 +343,9 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:96px;border:1px solid
 #txTable td{white-space:nowrap}#txTable td.tnote{max-width:320px;overflow:hidden;text-overflow:ellipsis}
 .form .wide{grid-column:1/-1}
 .form label.chk{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:14px}.form label.chk input{width:20px;height:20px;margin:0}
+.unp{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--neg);border:1px solid currentColor;border-radius:4px;padding:1px 5px;line-height:1.3;white-space:nowrap}
+.unpbox{margin-top:14px;padding:12px 14px;border:1px solid var(--neg);border-radius:8px}.unpbox>b{display:block;color:var(--neg);font-size:14px;margin-bottom:4px}
+.unprow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:6px 0;font-size:15px}.unprow .mut{font-size:13px}.unprow .btn{min-height:34px;padding:0 10px;font-size:13px}
 </style>
 <div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shhead"><div><h2 id="shT"></h2><p class="mut" id="shSub"></p></div><button class="btn" type="button" id="shClose">Close</button></div><div id="shBody"></div></div></div>
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
@@ -445,6 +449,8 @@ function renderDash(){const R=curRange(),n=R.ms.length,prevMs0=R.single?[addM(R.
   const bs={};let ti=0;inR(R).filter(x=>x.type==="in").forEach(x=>{const k=srcOf(x);(bs[k]=bs[k]||{v:0,cat:x.cat}).v+= +x.amount;ti+= +x.amount});
   const srows=Object.entries(bs).sort((a,b)=>b[1].v-a[1].v),smx=srows[0]?.[1].v||1;
   $("#srcs").innerHTML=srows.length?srows.map(([k,o])=>`<li class="catrow" tabindex="0" role="button" data-src="${esc(k)}" aria-label="${esc(k)}: ${fmt(o.v)}. Show details"><span>${esc(k)}${o.cat!==k?` <span class="mut srccat">${esc(o.cat)}</span>`:""}</span><span class="num">${fmt(o.v)} <span class="mut">${(o.v/ti*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(o.v/smx*100).toFixed(1)}%"></b></span></li>`).join(""):`<li class="mut">No income ${R.single?"this month":"in this period"}.</li>`;
+  const up=new Map();S.tx.filter(x=>x.type==="out"&&x.paid===false).forEach(x=>{const k=whoOf(x.note)||x.cat,o=up.get(k)||{v:0,n:0};o.v+= +x.amount;o.n++;up.set(k,o)});
+  $("#unpaid").innerHTML=up.size?`<div class="unpbox"><b>Not paid yet</b>${[...up.entries()].map(([k,o])=>`<div class="unprow"><span>${esc(k)} <span class="mut">${o.n} entr${o.n===1?"y":"ies"}</span></span><b class="num">${fmt2(o.v)}</b><button class="btn" type="button" data-paid="${esc(k)}">Mark paid</button></div>`).join("")}</div>`:"";
   draw()}
 const svg=$("#chart");
 function draw(){if($("#v-dashboard").hidden)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
@@ -468,23 +474,23 @@ function whoChips(){const cur=$("#txWho").value.trim(),names=whoList(txKind).map
   $("#txWhoSel").innerHTML=`<option value="">${txKind==="in"?"Choose a source":"Choose a name"}</option>`+names.map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__new">+ Add new ${txKind==="in"?"source":"name"}…</option>`;
   $("#txWhoSel").value=isNew?"__new":hit||"";newL.hidden=!isNew}
 function pickWho(w){$("#txWho").value=w;const o=whoList(txKind).find(e=>e[0].toLowerCase()===w.toLowerCase());if(o&&!editId){const opt=[...$("#txCat").options].some(op=>op.value===o[1].cat);if(opt)$("#txCat").value=o[1].cat;$("#txCatNewL").hidden=true}whoChips()}
-function setKind(k){txKind=k;document.querySelectorAll("#txType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===k));fillCats()}
+function setKind(k){txKind=k;$("#txUnpaidL").hidden=k==="in";document.querySelectorAll("#txType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===k));fillCats()}
 $("#txType").onclick=e=>{const b=e.target.closest("button");if(b)setKind(b.dataset.v)};
 function txRows(){const q=$("#q").value.toLowerCase(),ft=$("#fType").value,sc=$("#fScope").value,lo=addM(month,-11);
-  return S.tx.filter(x=>(!ft||x.type===ft)&&(sc==="a"||(sc==="m"?x.date.slice(0,7)===month:x.date.slice(0,7)>=lo&&x.date.slice(0,7)<=month))&&(!q||(x.cat+" "+x.note).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1)}
+  return S.tx.filter(x=>(!ft||(ft==="unpaid"?x.type==="out"&&x.paid===false:x.type===ft))&&(sc==="a"||(sc==="m"?x.date.slice(0,7)===month:x.date.slice(0,7)>=lo&&x.date.slice(0,7)<=month))&&(!q||(x.cat+" "+x.note).toLowerCase().includes(q))).sort((a,b)=>a.date<b.date?1:-1)}
 function renderTx(){const r=txRows(),sum=r.reduce((a,x)=>a+(x.type==="in"?1:-1)*x.amount,0);
-  $("#txTable").innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Note</th><th class="r">Amount (MVR)</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]} ${x.date.slice(2,4)}</td><td>${x.type==="in"?"Income":"Expense"}</td><td>${esc(x.cat)}</td><td class="mut tnote">${esc(x.note)||"&nbsp;"}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td><td class="r"><button class="ib" data-e="${esc(x.id)}">Edit</button><button class="ib" data-d="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="6" class="mut">No entries match.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>${r.length} entries</b></td><td class="r num"><b>${sum<0?"−":"+"}${fmt2(Math.abs(sum))}</b></td><td></td></tr></tfoot>`;
-  $("#txList").innerHTML=(r.map(x=>`<li class="t1"><button class="tmain" type="button" data-e="${esc(x.id)}" aria-label="Edit: ${esc(x.note||x.cat)}, ${fmt2(x.amount)}"><span class="td num">${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}</span><span class="tn">${esc(x.note||x.cat)}</span></button><b class="num ta ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</b><button class="ib bl-x" data-d="${esc(x.id)}" aria-label="Delete ${esc(x.note||x.cat)}">✕</button></li>`).join("")||'<li class="mut">No entries match.</li>')+`<li class="bl-t"><b>${r.length} entries</b><b class="num">${sum<0?"−":"+"}MVR ${fmt2(Math.abs(sum))}</b></li>`}
+  $("#txTable").innerHTML=`<thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Note</th><th class="r">Amount (MVR)</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="num">${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]} ${x.date.slice(2,4)}</td><td>${x.type==="in"?"Income":"Expense"}</td><td>${esc(x.cat)}</td><td class="mut tnote">${esc(x.note)||"&nbsp;"}${x.paid===false?' <span class="unp">Unpaid</span>':""}</td><td class="r num ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</td><td class="r"><button class="ib" data-e="${esc(x.id)}">Edit</button><button class="ib" data-d="${esc(x.id)}">Delete</button></td></tr>`).join("")||'<tr><td colspan="6" class="mut">No entries match.</td></tr>'}</tbody><tfoot><tr><td colspan="4"><b>${r.length} entries</b></td><td class="r num"><b>${sum<0?"−":"+"}${fmt2(Math.abs(sum))}</b></td><td></td></tr></tfoot>`;
+  $("#txList").innerHTML=(r.map(x=>`<li class="t1"><button class="tmain" type="button" data-e="${esc(x.id)}" aria-label="Edit: ${esc(x.note||x.cat)}, ${fmt2(x.amount)}"><span class="td num">${+x.date.slice(8)} ${MN[+x.date.slice(5,7)-1]}</span><span class="tn">${esc(x.note||x.cat)}</span>${x.paid===false?'<span class="unp">Unpaid</span>':""}</button><b class="num ta ${x.type==="in"?"up":""}">${x.type==="in"?"+":"−"}${fmt2(x.amount)}</b><button class="ib bl-x" data-d="${esc(x.id)}" aria-label="Delete ${esc(x.note||x.cat)}">✕</button></li>`).join("")||'<li class="mut">No entries match.</li>')+`<li class="bl-t"><b>${r.length} entries</b><b class="num">${sum<0?"−":"+"}MVR ${fmt2(Math.abs(sum))}</b></li>`}
 $("#txList").onclick=e=>$("#txTable").onclick(e);
 $("#txTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const i=S.tx.findIndex(x=>x.id===b.dataset.d),x=S.tx[i];if(sample)return toast("Sample entries can't be deleted; add your own to replace them.");mutate(s=>s.tx.splice(i,1));toast("Entry deleted",()=>mutate(s=>s.tx.splice(i,0,x)))}
-  if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;fillCats();$("#txCat").value=x.cat;$("#txWho").value=whoOf(x.note)||x.note||"";whoChips();$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
+  if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;fillCats();$("#txUnpaid").checked=x.paid===false;$("#txCat").value=x.cat;$("#txWho").value=whoOf(x.note)||x.note||"";whoChips();$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
 function resetTx(){editId=null;$("#txForm").reset();$("#txWhoNewL").hidden=true;$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
 $("#txCancel").onclick=resetTx;
 $("#txWhoSel").onchange=()=>{const v=$("#txWhoSel").value;if(v==="__new"){$("#txWho").value="";$("#txWhoNewL").hidden=false;$("#txWho").focus()}else{$("#txWhoNewL").hidden=true;$("#txWho").value=v;if(v){pickWho(v);$("#txAmt").focus()}}};
 $("#txCat").onchange=()=>{const n=$("#txCat").value==="__new";$("#txCatNewL").hidden=!n;if(n)$("#txCatNew").focus()};
 $("#txForm").onsubmit=e=>{e.preventDefault();const amt=parseFloat($("#txAmt").value);if(!(amt>0))return;
-  let cat=$("#txCat").value;if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:""};const ed=editId;
+  let cat=$("#txCat").value;if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:"",paid:txKind==="in"||!$("#txUnpaid").checked};const ed=editId;
   mutate(s=>{if(ed){const i=s.tx.findIndex(x=>x.id===ed);if(i>=0)s.tx[i]={...s.tx[i],...rec};else s.tx.push({id:uid(),...rec})}else s.tx.push({id:uid(),...rec})});
   toast(ed?"Entry updated":"Entry added");resetTx();$("#txAmt").focus()};
 ["q","fType","fScope"].forEach(i=>$("#"+i).addEventListener("input",renderTx));
@@ -673,12 +679,12 @@ async function famHouse(){lockView(`<h2 id="lockTitle">Household Ledger</h2><p c
   $("#jF").onsubmit=async e=>{e.preventDefault();$("#hErr").textContent="Joining…";const{data:h,error:er}=await SB.rpc("join_household",{p_code:$("#jCode").value,p_display:myName()});if(er){$("#hErr").textContent=errMsg(er);return}enterHousehold(h)};
   $("#cF").onsubmit=async e=>{e.preventDefault();$("#hErr").textContent="Creating…";const{data:h,error:er}=await SB.rpc("create_household",{p_name:$("#cName").value,p_display:myName()});if(er){$("#hErr").textContent=errMsg(er);return}enterHousehold(h)}}
 const itemRow=x=>({id:String(x.id),household_id:H.id,date:x.date,shop:x.shop||"",item:x.item,type:x.type||"",qty:Math.round(+x.qty*1000)/1000,price:Math.round(+x.price*100)/100,total:Math.round(+x.total*100)/100,gst:Math.round(+(x.gst||0)*100)/100,src:x.src||null});
-const txRow=t=>({id:String(t.id),household_id:H.id,type:t.type,date:t.date,amount:Math.round(+t.amount*100)/100,cat:t.cat,note:t.note||""});
+const txRow=t=>({id:String(t.id),household_id:H.id,type:t.type,date:t.date,amount:Math.round(+t.amount*100)/100,cat:t.cat,note:t.note||"",paid:t.paid!==false});
 const billRow=b=>({id:String(b.id),household_id:H.id,prov:b.prov,period:b.period,amount:Math.round(+b.amount*100)/100,usage:b.usage===""||b.usage==null?null:+b.usage,due:b.due||null,paid:!!b.paid,src:b.src||null});
 async function sbLoad(){const[hh,mm,tt,bb]=await Promise.all([SB.from("households").select("id,name,accts").eq("id",H.id).single(),SB.from("members").select("user_id,display_name,role").eq("household_id",H.id),SB.from("tx").select("*").eq("household_id",H.id),SB.from("bills").select("*").eq("household_id",H.id)]);
   for(const r of[hh,mm,tt,bb])if(r.error)throw r.error;const ii=await SB.from("items").select("*").eq("household_id",H.id);const itemRows=ii.error?[]:ii.data;
   H={...H,...hh.data};MEM={};H.members=mm.data;mm.data.forEach(m=>MEM[m.user_id]=m.display_name);H.role=(mm.data.find(m=>m.user_id===ME.id)||{}).role;if(H.role==="admin"){const jc=await SB.rpc("household_code",{h:H.id});H.join_code=jc.error?"":jc.data}else H.join_code="";
-  S={tx:tt.data.map(r=>({id:r.id,type:r.type,date:r.date,amount:+r.amount,cat:r.cat,note:r.note||"",by:r.created_by})),bills:bb.data.map(r=>({id:r.id,prov:r.prov,period:r.period,amount:+r.amount,usage:r.usage==null?"":+r.usage,due:r.due||"",paid:!!r.paid,src:r.src||""})),items:itemRows.map(r=>({id:r.id,date:r.date,shop:r.shop||"",item:r.item,type:r.type||"",qty:+r.qty,price:+r.price,total:+r.total,gst:+r.gst,src:r.src||"",by:r.created_by})),applied:[]};
+  S={tx:tt.data.map(r=>({id:r.id,type:r.type,date:r.date,amount:+r.amount,cat:r.cat,note:r.note||"",paid:r.paid!==false,by:r.created_by})),bills:bb.data.map(r=>({id:r.id,prov:r.prov,period:r.period,amount:+r.amount,usage:r.usage==null?"":+r.usage,due:r.due||"",paid:!!r.paid,src:r.src||""})),items:itemRows.map(r=>({id:r.id,date:r.date,shop:r.shop||"",item:r.item,type:r.type||"",qty:+r.qty,price:+r.price,total:+r.total,gst:+r.gst,src:r.src||"",by:r.created_by})),applied:[]};
   ACC=hh.data.accts&&typeof hh.data.accts==="object"?{...hh.data.accts}:{};
   REMOTE={tx:new Map(S.tx.map(t=>[t.id,JSON.stringify(txRow(t))])),bills:new Map(S.bills.map(b=>[b.id,JSON.stringify(billRow(b))])),items:new Map(S.items.map(x=>[x.id,JSON.stringify(itemRow(x))])),accts:JSON.stringify(ACC)};
   sample=false;try{localStorage.setItem("ledger.sbcache."+H.id,JSON.stringify({S,ACC,MEM,name:H.name}))}catch(_){}}
@@ -744,6 +750,8 @@ function openSrc(src){const R=curRange();const tx=inR(R).filter(x=>x.type==="in"
 $("#srcs").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openSrc(r.dataset.src)});
 $("#srcs").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openSrc(r.dataset.src)}});
 function closeSheet(){$("#sheet").hidden=true;if(shLast&&shLast.focus)shLast.focus()}
+$("#unpaid").addEventListener("click",e=>{const b=e.target.closest("[data-paid]");if(!b)return;const k=b.dataset.paid,ids=S.tx.filter(x=>x.type==="out"&&x.paid===false&&(whoOf(x.note)||x.cat)===k).map(x=>x.id);
+  mutate(s=>s.tx.forEach(x=>{if(ids.includes(x.id))x.paid=true}));toast(`${k} marked as paid`,()=>mutate(s=>s.tx.forEach(x=>{if(ids.includes(x.id))x.paid=false})))});
 $("#cats").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openCat(r.dataset.cat)});
 $("#cats").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openCat(r.dataset.cat)}});
 $("#shClose").onclick=closeSheet;$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
