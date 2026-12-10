@@ -129,13 +129,15 @@ td.r,th.r{text-align:right}
   <button class="btn addtog" type="button" data-f="txForm" aria-expanded="false">+ Add expense or income</button>
   <form class="form fold" id="txForm" novalidate>
     <label>Type<div class="seg" id="txType"><button type="button" data-v="out" aria-pressed="true">Expense</button><button type="button" data-v="in" aria-pressed="false">Income</button></div></label>
+    <label class="wide amtf">Amount (MVR)<input type="number" id="txAmt" min="0" step="0.01" inputmode="decimal" required aria-describedby="txAmtErr" placeholder="0.00"><span class="ferr" id="txAmtErr" hidden>Enter the amount in MVR.</span></label>
+    <div class="wide rnames" id="txRecent" role="group" aria-label="Most used names"></div>
     <label class="wide"><span id="txWhoL">Paid to</span><select id="txWhoSel"></select></label>
     <label class="wide" id="txWhoNewL" hidden>New name<input id="txWho" maxlength="60" autocomplete="off" placeholder="Type the name"></label>
-    <label>Amount (MVR)<input type="number" id="txAmt" min="0" step="0.01" inputmode="decimal" required aria-describedby="txAmtErr"><span class="ferr" id="txAmtErr" hidden>Enter the amount in MVR.</span></label>
     <label>Date<input type="date" id="txDate" required></label>
     <label class="wide">Category<select id="txCat" aria-describedby="txCatErr"></select><span class="ferr" id="txCatErr" hidden>Choose a category to save this entry.</span></label>
     <label class="wide" id="txCatNewL" hidden>New category name<input id="txCatNew" maxlength="30" placeholder="e.g. Side business"></label>
     <label class="chk wide" id="txUnpaidL"><input type="checkbox" id="txUnpaid"> Not paid yet</label>
+    <p class="wide payhint2" id="txPayHint" hidden></p>
     <div class="wide" style="display:flex;gap:8px"><button class="btn pri" id="txSave" style="flex:1">Add</button><button class="btn" type="button" id="txCancel" hidden>Cancel</button></div>
   </form>
   <div class="tools"><input id="q" type="search" placeholder="Search names and categories" aria-label="Search names and categories"><select id="fType" aria-label="Filter type"><option value="">All types</option><option value="in">Income</option><option value="out">Expenses</option><option value="unpaid">Not paid yet</option><option value="pay">Payments</option></select><select id="fScope" aria-label="Period"><option value="m">Selected month</option><option value="y">Last 12 months</option><option value="a">All time</option></select><button class="btn" id="copyCsv" type="button">Copy as CSV</button></div>
@@ -157,7 +159,7 @@ td.r,th.r{text-align:right}
     <label>Price (MVR)<input type="number" id="itPrice" min="0" step="0.01" inputmode="decimal" required></label>
     <label>Total (MVR)<input type="number" id="itTotal" min="0" step="0.01" inputmode="decimal" required></label>
     <label>GST (MVR)<input type="number" id="itGst" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
-    <label class="chk wide"><input type="checkbox" id="itToTx"> Add to expenses too (only if you haven't entered this receipt as an expense)</label>
+    <p class="wide payhint2" id="itTxHint" hidden></p><label class="chk wide"><input type="checkbox" id="itToTx"> Add to expenses too (only if you haven't entered this receipt as an expense)</label>
     <button class="btn pri" id="itSave">Add item</button>
   </form>
   <datalist id="itShops"></datalist><datalist id="itNames"></datalist><datalist id="itTypes"></datalist>
@@ -537,8 +539,19 @@ body.qopen .toast{top:calc(12px + env(safe-area-inset-top));bottom:auto!importan
 .unpbox:not(:has(.unprow:not(.later))){border-color:var(--rule);background:var(--sur)}
 .unpbox:not(:has(.unprow:not(.later))) .unphd b{color:var(--ink)}
 body:has(#sheet:not([hidden])) .toast{top:calc(12px + env(safe-area-inset-top));bottom:auto!important}
+
+/* ===== smarter add ===== */
+.amtf input{color:var(--ink)!important;-moz-appearance:textfield;font-size:26px!important;font-weight:650;min-height:56px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.amtf input::-webkit-outer-spin-button,.amtf input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.rnames{display:flex;flex-wrap:wrap;gap:8px;margin-top:-4px}.rnames[hidden]{display:none}
+.rname{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--rule);background:var(--sur);color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}
+.rname:hover{background:var(--soft)}.rname[aria-pressed=true]{background:var(--tealsoft);border-color:var(--teal);color:var(--teal)}
+.rname:focus-visible{outline:3px solid color-mix(in srgb,var(--teal) 40%,transparent);outline-offset:2px}
+.payhint2{margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cexp) 13%,var(--sur));font-size:14px;line-height:1.45;color:var(--ink)}
+.payhint2 .lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--teal);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.qhb{display:flex;gap:8px}
 </style>
-<div class="sheet" id="qsheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="qT"><div class="shhead"><h2 id="qT">New entry</h2><button class="btn" type="button" id="qClose">Cancel</button></div><div id="qBody"></div></div></div>
+<div class="sheet" id="qsheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="qT"><div class="shhead"><h2 id="qT">New entry</h2><div class="qhb"><button class="btn" type="button" id="qClear" hidden>Clear</button><button class="btn" type="button" id="qClose">Close</button></div></div><div id="qBody"></div></div></div>
 <div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shhead"><div><h2 id="shT"></h2><p class="mut" id="shSub"></p></div><button class="btn" type="button" id="shClose">Close</button></div><div id="shBody"></div></div></div>
 <div class="toast" id="toast" hidden><span id="toastTx"></span><button id="toastUndo" type="button">Undo</button></div>
 
@@ -688,10 +701,13 @@ function payTag(x,CR){if(x.type==="pay")return'<span class="unp paytag">Payment<
 function pl(n,a,b){return n+" "+(n===1?a:b)}
 function whoOf(n){const m=(n||"").match(/^(?:paid to|received from)\s+(.+)$/i);return m?m[1].trim():""}
 function whoList(k){const c=new Map();[...S.tx].sort((a,b)=>a.date<b.date?1:-1).forEach(x=>{if(x.type!==k)return;const w=whoOf(x.note);if(!w)return;const o=c.get(w)||{n:0,cat:x.cat};o.n++;c.set(w,o)});return [...c.entries()].sort((a,b)=>b[1].n-a[1].n)}
-function whoChips(){const cur=$("#txWho").value.trim(),names=whoList(txKind).map(e=>e[0]).sort((a,b)=>a.localeCompare(b)),hit=names.find(n=>n.toLowerCase()===cur.toLowerCase()),newL=$("#txWhoNewL"),isNew=!!cur&&!hit||(!cur&&!newL.hidden);
+function whoChips(){const cur=$("#txWho").value.trim(),names=whoList(txKind).map(e=>e[0]),hit=names.find(n=>n.toLowerCase()===cur.toLowerCase()),newL=$("#txWhoNewL"),isNew=!!cur&&!hit||(!cur&&!newL.hidden);
   $("#txWhoSel").innerHTML=`<option value="">${txKind==="in"?"Choose a source":"Choose a name"}</option>`+names.map(n=>`<option>${esc(n)}</option>`).join("")+`<option value="__new">+ Add new ${txKind==="in"?"source":"name"}…</option>`;
-  $("#txWhoSel").value=isNew?"__new":hit||"";newL.hidden=!isNew}
-function pickWho(w){$("#txWho").value=w;const o=whoList(txKind).find(e=>e[0].toLowerCase()===w.toLowerCase());if(o&&!editId){const opt=[...$("#txCat").options].some(op=>op.value===o[1].cat);if(opt)$("#txCat").value=o[1].cat;$("#txCatNewL").hidden=true}whoChips()}
+  $("#txWhoSel").value=isNew?"__new":hit||"";newL.hidden=!isNew;recentNames()}
+function lastFor(w,k){return [...S.tx].sort((a,b)=>a.date<b.date?1:-1).find(x=>x.type===k&&(whoOf(x.note)||"").toLowerCase()===w.toLowerCase())}
+function payHint(){const h=$("#txPayHint"),w=$("#txWho").value.trim();if(txKind!=="out"||!w||editId){h.hidden=true;return}const o=credit().by.get(w)||[...credit().by.entries()].find(([k])=>k.toLowerCase()===w.toLowerCase())?.[1];if(o&&o.bal>0.005){h.innerHTML=`${esc(w)} has MVR ${fmt2(o.bal)} still owed. Paying it off? Use <button class="lnk" type="button" id="txGoPay">Pay under To pay</button> so it isn't counted as new spending.`;h.hidden=false}else h.hidden=true}
+function pickWho(w){$("#txWho").value=w;const o=whoList(txKind).find(e=>e[0].toLowerCase()===w.toLowerCase());if(o&&!editId){const opt=[...$("#txCat").options].some(op=>op.value===o[1].cat);if(opt)$("#txCat").value=o[1].cat;$("#txCatNewL").hidden=true;$("#txCatErr").hidden=true;$("#txCat").removeAttribute("aria-invalid");if(txKind==="out"){const l=lastFor(w,"out");$("#txUnpaid").checked=!!(l&&l.paid===false)}}whoChips();payHint()}
+function recentNames(){const el=$("#txRecent");if(!el)return;const cur=$("#txWho").value.trim().toLowerCase(),top=whoList(txKind).slice(0,6);el.innerHTML=top.map(([n])=>`<button type="button" class="rname" data-rn="${esc(n)}" aria-pressed="${n.toLowerCase()===cur}">${esc(n)}</button>`).join("");el.hidden=!top.length}
 function setKind(k){txKind=k;$("#txUnpaidL").hidden=k==="in";document.querySelectorAll("#txType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===k));fillCats()}
 $("#txType").onclick=e=>{const b=e.target.closest("button");if(b)setKind(b.dataset.v)};
 function txRows(){const CRX=credit(),q=$("#q").value.toLowerCase(),ft=$("#fType").value,sc=$("#fScope").value,lo=addM(month,-11);
@@ -706,12 +722,13 @@ $("#txTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);if(x&&x.type==="pay"){toast("To change a payment, delete it (✕) and record it again from the dashboard");return}openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;fillCats();$("#txUnpaid").checked=x.paid===false;$("#txCat").value=x.cat;$("#txWho").value=whoOf(x.note)||x.note||"";whoChips();$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
 function resetTx(){editId=null;$("#txForm").reset();$("#txAmtErr").hidden=true;$("#txAmt").removeAttribute("aria-invalid");$("#txCatErr").hidden=true;$("#txCat").removeAttribute("aria-invalid");$("#txWhoNewL").hidden=true;$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
 $("#txCancel").onclick=resetTx;
+$("#txWho").addEventListener("input",payHint);
 $("#txWhoSel").onchange=()=>{const v=$("#txWhoSel").value;if(v==="__new"){$("#txWho").value="";$("#txWhoNewL").hidden=false;$("#txWho").focus()}else{$("#txWhoNewL").hidden=true;$("#txWho").value=v;if(v){pickWho(v);$("#txAmt").focus()}}};
 $("#txCat").onchange=()=>{$("#txCatErr").hidden=true;$("#txCat").removeAttribute("aria-invalid");const n=$("#txCat").value==="__new";$("#txCatNewL").hidden=!n;if(n)$("#txCatNew").focus()};
 $("#txForm").onsubmit=e=>{e.preventDefault();const amt=parseFloat($("#txAmt").value);if(!(amt>0)){$("#txAmtErr").hidden=false;$("#txAmt").setAttribute("aria-invalid","true");$("#txAmt").focus();return}$("#txAmtErr").hidden=true;$("#txAmt").removeAttribute("aria-invalid");
   let cat=$("#txCat").value;if(!cat){$("#txCatErr").hidden=false;$("#txCat").setAttribute("aria-invalid","true");$("#txCat").focus();return}if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();toast("Type the new category name");return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:"",paid:txKind==="in"||!$("#txUnpaid").checked};const ed=editId;
   mutate(s=>{if(ed){const i=s.tx.findIndex(x=>x.id===ed);if(i>=0)s.tx[i]={...s.tx[i],...rec};else s.tx.push({id:uid(),...rec})}else s.tx.push({id:uid(),...rec})});
-  const nm=who||cat;toast(`${ed?"Updated":"Saved"}: ${nm} ${txKind==="in"?"+":"−"}MVR ${fmt2(amt)}`);resetTx();if(!$("#qsheet").hidden)closeQ();else $("#txAmt").focus()};
+  const nm=who||cat;toast(`${ed?"Updated":"Saved"}: ${nm} ${txKind==="in"?"+":"−"}MVR ${fmt2(amt)}`);qDraft=false;resetTx();if(!$("#qsheet").hidden)closeQ();else $("#txAmt").focus()};
 ["q","fType","fScope"].forEach(i=>$("#"+i).addEventListener("input",renderTx));
 $("#copyCsv").onclick=async()=>{const r=txRows(),csv="date,type,category,note,amount\n"+r.map(x=>[x.date,x.type==="in"?"income":x.type==="pay"?"payment":"expense",x.cat,'"'+String(x.note||"").replace(/"/g,'""')+'"',x.amount].join(",")).join("\n");
   try{await navigator.clipboard.writeText(csv);toast(r.length+" rows copied")}catch(e){toast("Copy was blocked by the browser")}};
@@ -995,11 +1012,14 @@ function openSrc(src){const R=curRange();const tx=inR(R).filter(x=>x.type==="in"
 $("#srcs").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openSrc(r.dataset.src)});
 $("#srcs").addEventListener("keydown",e=>{const r=e.target.closest(".catrow");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openSrc(r.dataset.src)}});
 var qHome=null,qLast=null;
-function openQ(){const f=$("#txForm");if(!qHome){qHome=document.createComment("txForm");f.before(qHome)}resetTx();setKind("out");$("#qBody").appendChild(f);f.classList.add("open");qLast=document.activeElement;$("#qsheet").hidden=false;document.body.classList.add("qopen");setTimeout(()=>$("#txWhoSel").focus(),30)}
+var qDraft=false;function openQ(){const f=$("#txForm");if(!qHome){qHome=document.createComment("txForm");f.before(qHome)}if(!qDraft||editId){resetTx();setKind("out")}$("#qClear").hidden=!qDraft;$("#qT").textContent=qDraft?"New entry (kept from before)":"New entry";$("#qBody").appendChild(f);f.classList.add("open");qLast=document.activeElement;$("#qsheet").hidden=false;document.body.classList.add("qopen");$("#txAmt").focus();payHint()}
 function closeQ(){const f=$("#txForm");if(qHome){qHome.after(f)}const t=document.querySelector('.addtog[data-f="txForm"]');f.classList.toggle("open",!!(t&&t.getAttribute("aria-expanded")==="true"));$("#qsheet").hidden=true;document.body.classList.remove("qopen");if(qLast&&qLast.focus)qLast.focus({preventScroll:true})}
-$("#fab").onclick=openQ;$("#qClose").onclick=()=>{resetTx();closeQ()};
-$("#qsheet").addEventListener("click",e=>{if(e.target.id==="qsheet"){resetTx();closeQ()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#qsheet").hidden){resetTx();closeQ()}});
+$("#txRecent").addEventListener("click",e=>{const b=e.target.closest("[data-rn]");if(!b)return;$("#txWhoNewL").hidden=true;pickWho(b.dataset.rn);$("#txAmt").value?$("#txSave").focus():$("#txAmt").focus()});
+$("#txPayHint").addEventListener("click",e=>{if(e.target.id!=="txGoPay")return;const w=$("#txWho").value.trim();if(!$("#qsheet").hidden)closeQ();location.hash="#dashboard";setTimeout(()=>{goOwed();const b=[...document.querySelectorAll("#unpaid [data-pay]")].find(x=>x.dataset.pay.toLowerCase()===w.toLowerCase());if(b){b.click()}},120)});
+$("#fab").onclick=openQ;function dismissQ(){qDraft=!!($("#txAmt").value||$("#txWho").value.trim()||$("#txCat").value);closeQ();if(qDraft)toast("Entry kept. Tap Add to finish it.")}
+$("#qClose").onclick=dismissQ;$("#qClear").onclick=()=>{qDraft=false;resetTx();setKind("out");$("#qClear").hidden=true;$("#qT").textContent="New entry";$("#txAmt").focus()};
+$("#qsheet").addEventListener("click",e=>{if(e.target.id==="qsheet")dismissQ()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#qsheet").hidden)dismissQ()});
 document.addEventListener("keydown",e=>{if(e.key!=="n"&&e.key!=="N")return;const t=e.target;if(e.ctrlKey||e.metaKey||e.altKey||(t&&(t.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))))return;if(!$("#fab").hidden&&$("#qsheet").hidden&&$("#sheet").hidden){e.preventDefault();openQ()}});
 function closeSheet(){$("#sheet").hidden=true;if(shLast&&shLast.focus)shLast.focus()}
 $("#unpaid").addEventListener("click",e=>{if(e.target.closest("[data-owall]")){owedAll=!owedAll;renderDash();return}const bp=e.target.closest("[data-billpaid]");if(bp){const id=bp.dataset.billpaid,b=S.bills.find(x=>String(x.id)===id);if(!b)return;const nm=(P[b.prov]||{n:b.prov}).n;mutate(s=>{const x=s.bills.find(x=>String(x.id)===id);if(x)x.paid=true});toast(`${nm} ${mLabel(b.period)} marked paid`,()=>mutate(s=>{const x=s.bills.find(x=>String(x.id)===id);if(x)x.paid=false}));return}
@@ -1049,11 +1069,14 @@ function itChips(){const all=S.items||[],shops=new Set(all.map(x=>x.shop).filter
 function pickItem(name){const v=name.toUpperCase(),m=[...(S.items||[])].sort((a,b)=>a.date<b.date?-1:1).reverse().find(x=>x.item.toUpperCase()===v);$("#itName").value=name;if(m){$("#itType").value=m.type||"";$("#itPrice").value=m.price;if(!$("#itShop").value)$("#itShop").value=m.shop||"";itCalc()}itChips()}
 function itSyncTx(date,shop){if(!shop)return;const id="itx-"+date+"-"+shop.toLowerCase().replace(/[^a-z0-9]+/g,"-"),its=(S.items||[]).filter(x=>x.src==="manual-tx"&&x.date===date&&x.shop===shop),amt=Math.round(its.reduce((a,x)=>a+itTot(x),0)*100)/100;
   const i=S.tx.findIndex(x=>x.id===id);if(!amt){if(i>=0)S.tx.splice(i,1);return}
-  if(i>=0)S.tx[i].amount=amt;else S.tx.push({id,type:"out",date,amount:amt,cat:"Groceries",note:"Paid to "+shop})}
+  if(i>=0)S.tx[i].amount=amt;else{const l=lastFor(shop,"out");S.tx.push({id,type:"out",date,amount:amt,cat:l&&l.cat||"Groceries",note:"Paid to "+shop,paid:l?l.paid!==false:true})}}
+function itTxHint(){const h=$("#itTxHint");if(!h)return;const sh=$("#itShop").value.trim();if(!$("#itToTx").checked||!sh){h.hidden=true;return}const l=lastFor(sh,"out");h.textContent=`Adds to the ${l&&l.cat||"Groceries"} expense "${sh}" for this date${l&&l.paid===false?", marked not paid yet":""}.`;h.hidden=false}
+$("#itShopSel").addEventListener("change",()=>setTimeout(itTxHint));
 $("#itShopSel").onchange=()=>{const v=$("#itShopSel").value;$("#itName").value="";$("#itNameNewL").hidden=true;if(v==="__new"){$("#itShop").value="";$("#itShopNewL").hidden=false;itChips();$("#itShop").focus()}else{$("#itShopNewL").hidden=true;$("#itShop").value=v;itChips()}};
 $("#itShop").onchange=itChips;
 $("#itNameSel").onchange=()=>{const v=$("#itNameSel").value;if(v==="__new"){$("#itName").value="";$("#itNameNewL").hidden=false;$("#itName").focus()}else{$("#itNameNewL").hidden=true;if(v){pickItem(v);$("#itQty").focus();$("#itQty").select()}else $("#itName").value=""}};
 try{$("#itToTx").checked=localStorage.getItem("ledger.itToTx")==="1"}catch(_){$("#itToTx").checked=false}
+$("#itToTx").addEventListener("change",itTxHint);$("#itShop").addEventListener("input",itTxHint);
 $("#itToTx").onchange=()=>{try{localStorage.setItem("ledger.itToTx",$("#itToTx").checked?"1":"0")}catch(_){}};
 ["itScope","itShopF"].forEach(k=>$("#"+k).onchange=renderItems);$("#itQ").oninput=renderItems;$("#itMore").onclick=()=>{itAll=!itAll;renderItems()};
 const itCalc=()=>{const q=parseFloat($("#itQty").value),p=parseFloat($("#itPrice").value);if(q>=0&&p>=0)$("#itTotal").value=(Math.round(q*p*100)/100).toFixed(2)};$("#itQty").oninput=itCalc;$("#itPrice").oninput=itCalc;
