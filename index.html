@@ -133,7 +133,7 @@ td.r,th.r{text-align:right}
     <label class="wide" id="txWhoNewL" hidden>New name<input id="txWho" maxlength="60" autocomplete="off" placeholder="Type the name"></label>
     <label>Amount (MVR)<input type="number" id="txAmt" min="0" step="0.01" inputmode="decimal" required></label>
     <label>Date<input type="date" id="txDate" required></label>
-    <label class="wide">Category<select id="txCat"></select></label>
+    <label class="wide">Category<select id="txCat" aria-describedby="txCatErr"></select><span class="ferr" id="txCatErr" hidden>Choose a category to save this entry.</span></label>
     <label class="wide" id="txCatNewL" hidden>New category name<input id="txCatNew" maxlength="30" placeholder="e.g. Side business"></label>
     <label class="chk wide" id="txUnpaidL"><input type="checkbox" id="txUnpaid"> Not paid yet</label>
     <div class="wide" style="display:flex;gap:8px"><button class="btn pri" id="txSave" style="flex:1">Add</button><button class="btn" type="button" id="txCancel" hidden>Cancel</button></div>
@@ -144,7 +144,7 @@ td.r,th.r{text-align:right}
 
 <main class="wrap view" id="v-items" hidden>
   <h2 style="font-size:36px">Items</h2>
-  <p class="mut" style="font-size:14px;margin:0 0 16px">Every line from your receipts and invoices, so you can see what you spend the most on. These don't change your dashboard totals.</p>
+  <p class="mut" style="font-size:14px;margin:0 0 16px">Every line from your receipts and invoices, so you can see what you buy most and what it costs. Items don't change your dashboard totals: enter the receipt as an expense too, or tick "Add to expenses too" when you add items.</p>
   <button class="btn addtog" type="button" data-f="itForm" aria-expanded="false">+ Add an item</button>
   <form class="form fold" id="itForm">
     <label>Date<input type="date" id="itDate" required></label>
@@ -157,7 +157,7 @@ td.r,th.r{text-align:right}
     <label>Price (MVR)<input type="number" id="itPrice" min="0" step="0.01" inputmode="decimal" required></label>
     <label>Total (MVR)<input type="number" id="itTotal" min="0" step="0.01" inputmode="decimal" required></label>
     <label>GST (MVR)<input type="number" id="itGst" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
-    <label class="chk wide"><input type="checkbox" id="itToTx"> Add to expenses too (Paid to this shop, Groceries)</label>
+    <label class="chk wide"><input type="checkbox" id="itToTx"> Add to expenses too (only if you haven't entered this receipt as an expense)</label>
     <button class="btn pri" id="itSave">Add item</button>
   </form>
   <datalist id="itShops"></datalist><datalist id="itNames"></datalist><datalist id="itTypes"></datalist>
@@ -506,6 +506,29 @@ tbody tr:hover td{background:var(--soft)}
   #qsheet .sheetbox{max-height:92vh}
 }
 @media (prefers-reduced-motion:reduce){.fab{transition:none}}
+
+/* ===== P1 round 2 ===== */
+.toast{z-index:45!important}
+.ferr{display:block;margin-top:6px;color:var(--neg);font-size:13.5px;font-weight:600}
+select[aria-invalid=true]{border-color:var(--neg)!important}
+.paywarn{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cexp) 14%,var(--sur));color:var(--ink);font-size:14px;line-height:1.4}
+.credbox{margin-top:12px;padding:6px 16px;border:1px solid color-mix(in srgb,var(--pos) 35%,var(--rule));border-radius:var(--r);background:color-mix(in srgb,var(--pos) 7%,var(--sur))}
+.credrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px}
+.credrow>span{display:grid;line-height:1.3}.credrow small{font-size:12.5px;color:var(--mut)}
+.bstat{display:inline-block;font-size:13px;font-weight:650;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.bstat.paid{color:var(--pos);background:color-mix(in srgb,var(--pos) 12%,var(--sur))}
+.bstat.due{color:var(--neg);background:color-mix(in srgb,var(--neg) 10%,var(--sur))}
+.bpay{min-height:44px;padding:0 14px;font-size:14px}
+#billList .bl-r{display:grid;justify-items:end;gap:4px}
+@media(max-width:400px){
+  .kpis .kpi.k0,.kpis .kpi.k1{grid-column:span 3}
+  .kpis .kpi.k3{grid-column:span 6;border-left:0!important;border-top:1px solid var(--rule)!important}
+  .kpis .kpi.k1{border-left:1px solid var(--rule)!important}
+  .kpi.k2 .big,.kpi.k4 .big{font-size:24px}
+  .kpi .big{font-size:17px}
+}
+body.qopen .toast{top:calc(12px + env(safe-area-inset-top));bottom:auto!important}
+@media(max-width:380px){nav a{font-size:10.5px!important;letter-spacing:-.01em}nav .fab{width:52px;height:52px}}
 </style>
 <div class="sheet" id="qsheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="qT"><div class="shhead"><h2 id="qT">New entry</h2><button class="btn" type="button" id="qClose">Cancel</button></div><div id="qBody"></div></div></div>
 <div class="sheet" id="sheet" hidden><div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="shhead"><div><h2 id="shT"></h2><p class="mut" id="shSub"></p></div><button class="btn" type="button" id="shClose">Close</button></div><div id="shBody"></div></div></div>
@@ -599,7 +622,7 @@ function renderDash(){chSel=null;const R=curRange(),n=R.ms.length,prevMs0=R.sing
   const dl=(a,b,g)=>dMode==="a"?`<span class="mut">avg ${fmt(a/(n||1))} a month</span>`:delta(a,b,g,cmp);
   if(dMode==="a")$("#finding").textContent=`All time: ${shortM(R.from)} to ${shortM(R.to)}`;
   const CRd=credit(),shopOwed=[...CRd.by.entries()].filter(([k,o])=>o.bal>0.005),ubAll=S.bills.filter(b=>!b.paid&&b.period>=START).sort((a,b)=>(a.due||a.period)<(b.due||b.period)?-1:1),owed=shopOwed.reduce((a,[k,o])=>a+o.bal,0)+ubAll.reduce((a,b)=>a+ +b.amount,0);
-  const owedSub=owed>0.005?[shopOwed.length?shopOwed.map(([k])=>k).slice(0,2).join(", ")+(shopOwed.length>2?" +"+(shopOwed.length-2):""):"",ubAll.length?`${ubAll.length} bill${ubAll.length===1?"":"s"}`:""].filter(Boolean).join(" · "):"All paid";
+  const owedSub=owed>0.005?[shopOwed.length?shopOwed.map(([k])=>k).slice(0,2).join(", ")+(shopOwed.length>2?" +"+(shopOwed.length-2):""):"",ubAll.length?`${ubAll.length} bill${ubAll.length===1?"":"s"}`:""].filter(Boolean).join(" + "):"All paid";
   $("#kpis").innerHTML=[["Income",fmt(t.inc),dl(t.inc,p.inc,1)],["Expenses",fmt(t.out),dl(t.out,p.out,0)],["Net",fmt(t.net),dl(t.net,p.net,1)],["Savings rate",rate.toFixed(0)+"%",dMode!=="a"&&p.inc?`<span class="${rate>=pr?"up":"dn"}">${rate>=pr?"▲":"▼"} ${Math.abs(rate-pr).toFixed(0)} pts</span>`:'<span class="mut">—</span>'],["Still owed",fmt(owed),`<span class="${owed>0.005?"":"mut"}">${esc(owedSub)}</span>`]]
     .map((k,i)=>`<div class="kpi k${i}"${i===4?` role="button" tabindex="0" aria-label="Still owed ${k[1]}. Show what is owed" data-owed="${owed>0.005?1:0}"`:""}><div class="l">${i===2&&R.single?"Net this month":k[0]}</div><div class="big num">${k[1]}</div><div class="d">${k[2]}</div></div>`).join("");
   const by={};inR(R).filter(x=>x.type==="out").forEach(x=>by[x.cat]=(by[x.cat]||0)+ +x.amount);if(t.ub)by["Utilities"]=t.ub;
@@ -614,9 +637,10 @@ function renderDash(){chSel=null;const R=curRange(),n=R.ms.length,prevMs0=R.sing
   const bs={};let ti=0;inR(R).filter(x=>x.type==="in").forEach(x=>{const k=srcOf(x);(bs[k]=bs[k]||{v:0,cat:x.cat}).v+= +x.amount;ti+= +x.amount});
   const srows=Object.entries(bs).sort((a,b)=>b[1].v-a[1].v),smx=srows[0]?.[1].v||1;
   $("#srcs").innerHTML=srows.length?srows.map(([k,o])=>`<li class="catrow" tabindex="0" role="button" data-src="${esc(k)}" aria-label="${esc(k)}: ${fmt(o.v)}. Show details"><span>${esc(k)}${o.cat!==k?` <span class="mut srccat">${esc(o.cat)}</span>`:""}</span><span class="num">${fmt(o.v)} <span class="mut">${(o.v/ti*100).toFixed(0)}%</span><span class="chev" aria-hidden="true">›</span></span><span class="bar"><b style="width:${(o.v/smx*100).toFixed(1)}%"></b></span></li>`).join(""):`<li class="mut">No income ${R.single?"this month":"in this period"}.</li>`;
-  const ups=[...CRd.by.entries()].filter(([k,o])=>Math.abs(o.bal)>0.005);
+  const ups=[...CRd.by.entries()].filter(([k,o])=>o.bal>0.005),creds=[...CRd.by.entries()].filter(([k,o])=>o.bal<-0.005),nOw=ups.length+ubAll.length;
   const billRows=ubAll.map(b=>{const pr=P[b.prov]||{n:b.prov,c:"--mut"},late=b.due&&b.due<today;return`<div class="unprow"><span><i class="dot" style="background:var(${pr.c})"></i>${esc(pr.n)} ${esc(mLabel(b.period))}<small class="${late?"late":""}">${b.due?`${late?"Was due":"Due"} ${+b.due.slice(8)} ${MN[+b.due.slice(5,7)-1]}`:"No due date"}</small></span><b class="num">MVR ${fmt2(b.amount)}</b><button class="btn" type="button" data-billpaid="${esc(b.id)}">Mark paid</button></div>`}).join("");
-  $("#unpaid").innerHTML=ups.length||ubAll.length?`<div class="unpbox${ups.length+ubAll.length>5&&!owedAll?" clip":""}"><div class="unphd"><b>To pay</b><span class="mut">${ups.length+ubAll.length} item${ups.length+ubAll.length===1?"":"s"}</span></div>${ups.map(([k,o])=>`<div class="unprow"><span>${esc(k)}<small>${o.bal>0?`${o.n} entr${o.n===1?"y":"ies"}${o.paid?` · paid ${fmt2(o.paid)} so far`:""}`:"In credit"}</small></span><b class="num">MVR ${fmt2(Math.abs(o.bal))}</b>${o.bal>0?`<button class="btn" type="button" data-pay="${esc(k)}">Pay</button>`:"<span></span>"}</div><form class="payf" data-k="${esc(k)}" hidden><label>Amount (MVR)<input type="number" min="0.01" step="0.01" inputmode="decimal" name="amt" value="${o.bal.toFixed(2)}" required></label><label>Date<input type="date" name="date" value="${today}" required></label><p class="payhint mut">Clears the oldest unpaid entries first.</p><div class="payb"><button class="btn pri" type="submit">Save payment</button><button class="btn" type="button" data-cancel>Cancel</button></div></form>`).join("")}${billRows}${ups.length+ubAll.length>5?`<button class="lnk owmore" type="button" data-owall>${owedAll?"Show less":`Show all ${ups.length+ubAll.length}`}</button>`:""}</div>`:"";
+  const credHtml=creds.length?`<div class="credbox">${creds.map(([k,o])=>`<div class="credrow"><span>${esc(k)}<small>You paid more than you owed</small></span><b class="num up">+MVR ${fmt2(-o.bal)} credit</b></div>`).join("")}</div>`:"";
+  $("#unpaid").innerHTML=(nOw?`<div class="unpbox${nOw>5&&!owedAll?" clip":""}"><div class="unphd"><b>To pay</b><span class="mut">${nOw} to pay</span></div>${ups.map(([k,o])=>`<div class="unprow"><span>${esc(k)}<small>${o.bal>0?`${o.n} entr${o.n===1?"y":"ies"}${o.paid?` · paid ${fmt2(o.paid)} so far`:""}`:"In credit"}</small></span><b class="num">MVR ${fmt2(Math.abs(o.bal))}</b>${o.bal>0?`<button class="btn" type="button" data-pay="${esc(k)}">Pay</button>`:"<span></span>"}</div><form class="payf" data-k="${esc(k)}" hidden><label>Amount (MVR)<input type="number" min="0.01" step="0.01" inputmode="decimal" name="amt" value="${o.bal.toFixed(2)}" required></label><label>Date<input type="date" name="date" value="${today}" required></label><p class="payhint mut">Pays off the oldest purchases first.</p><p class="paywarn" role="alert" hidden></p><div class="payb"><button class="btn pri" type="submit">Save payment</button><button class="btn" type="button" data-cancel>Cancel</button></div></form>`).join("")}${billRows}${nOw>5?`<button class="lnk owmore" type="button" data-owall>${owedAll?"Show less":`Show all ${nOw}`}</button>`:""}</div>`:"")+credHtml;
   draw()}
 const svg=$("#chart");
 var CH=null,chSel=null;
@@ -669,12 +693,12 @@ $("#txList").onclick=e=>$("#txTable").onclick(e);
 $("#txTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const i=S.tx.findIndex(x=>x.id===b.dataset.d),x=S.tx[i];if(sample)return toast("Sample entries can't be deleted; add your own to replace them.");mutate(s=>s.tx.splice(i,1));toast("Entry deleted",()=>mutate(s=>s.tx.splice(i,0,x)))}
   if(b.dataset.e){const x=S.tx.find(t=>t.id===b.dataset.e);if(x&&x.type==="pay"){toast("To change a payment, delete it (✕) and record it again from the dashboard");return}openFold("txForm");editId=x.id;setKind(x.type);$("#txDate").value=x.date;$("#txAmt").value=x.amount;fillCats();$("#txUnpaid").checked=x.paid===false;$("#txCat").value=x.cat;$("#txWho").value=whoOf(x.note)||x.note||"";whoChips();$("#txSave").textContent="Save";$("#txCancel").hidden=false;$("#txAmt").focus()}};
-function resetTx(){editId=null;$("#txForm").reset();$("#txWhoNewL").hidden=true;$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
+function resetTx(){editId=null;$("#txForm").reset();$("#txCatErr").hidden=true;$("#txCat").removeAttribute("aria-invalid");$("#txWhoNewL").hidden=true;$("#txDate").value=today;$("#txSave").textContent="Add";$("#txCancel").hidden=true;fillCats()}
 $("#txCancel").onclick=resetTx;
 $("#txWhoSel").onchange=()=>{const v=$("#txWhoSel").value;if(v==="__new"){$("#txWho").value="";$("#txWhoNewL").hidden=false;$("#txWho").focus()}else{$("#txWhoNewL").hidden=true;$("#txWho").value=v;if(v){pickWho(v);$("#txAmt").focus()}}};
-$("#txCat").onchange=()=>{const n=$("#txCat").value==="__new";$("#txCatNewL").hidden=!n;if(n)$("#txCatNew").focus()};
+$("#txCat").onchange=()=>{$("#txCatErr").hidden=true;$("#txCat").removeAttribute("aria-invalid");const n=$("#txCat").value==="__new";$("#txCatNewL").hidden=!n;if(n)$("#txCatNew").focus()};
 $("#txForm").onsubmit=e=>{e.preventDefault();const amt=parseFloat($("#txAmt").value);if(!(amt>0))return;
-  let cat=$("#txCat").value;if(!cat){$("#txCat").focus();toast("Choose a category");return}if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();toast("Type the new category name");return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:"",paid:txKind==="in"||!$("#txUnpaid").checked};const ed=editId;
+  let cat=$("#txCat").value;if(!cat){$("#txCatErr").hidden=false;$("#txCat").setAttribute("aria-invalid","true");$("#txCat").focus();return}if(cat==="__new"){cat=$("#txCatNew").value.trim();if(!cat){$("#txCatNew").focus();toast("Type the new category name");return}}const who=$("#txWho").value.trim();const rec={type:txKind,date:$("#txDate").value,amount:amt,cat,note:who?(txKind==="in"?"Received from ":"Paid to ")+who:"",paid:txKind==="in"||!$("#txUnpaid").checked};const ed=editId;
   mutate(s=>{if(ed){const i=s.tx.findIndex(x=>x.id===ed);if(i>=0)s.tx[i]={...s.tx[i],...rec};else s.tx.push({id:uid(),...rec})}else s.tx.push({id:uid(),...rec})});
   const nm=who||cat;toast(`${ed?"Updated":"Saved"}: ${nm} ${txKind==="in"?"+":"−"}${fmt2(amt)}`);resetTx();if(!$("#qsheet").hidden)closeQ();else $("#txAmt").focus()};
 ["q","fType","fScope"].forEach(i=>$("#"+i).addEventListener("input",renderTx));
@@ -689,14 +713,14 @@ $("#accts").addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)retur
 function renderUtil(){renderAccts();renderPortals();$("#provChips").innerHTML=[["all","All providers"],...Object.entries(P).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button type="button" data-p="${k}" aria-pressed="${provF===k}">${k!=="all"?`<span class="dot" style="background:var(${P[k].c})"></span>`:""}${n}</button>`).join("");
   const r=S.bills.filter(b=>provF==="all"||b.prov===provF).sort((a,b)=>a.period===b.period?(a.prov<b.prov?-1:1):a.period<b.period?1:-1),tot=r.reduce((a,b)=>a+ +b.amount,0);
   const sd=d=>{if(!d)return"—";const[y,mo,da]=d.split("-");return+da+" "+MN[+mo-1]+(y===today.slice(0,4)?"":" '"+y.slice(2))};
-  $("#billTable").innerHTML=`<thead><tr><th>Month</th><th>Provider</th><th class="r">Amount (MVR)</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${r.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<tr><td class="num">${mLabel(b.period)} ${esc(b.period.slice(0,4))}</td><td><span class="dot" style="background:var(${p.c})"></span>${esc(p.n)}</td><td class="r num">${fmt2(b.amount)}</td><td class="num">${esc(sd(b.due))}</td><td><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"};font-weight:600">${b.paid?"Paid":"Due · mark paid"}</button></td><td class="r"><button class="ib" data-x="${esc(b.id)}">Delete</button></td></tr>`}).join("")||'<tr><td colspan="6" class="mut">No bills yet. Add one above or paste a bill message.</td></tr>'}</tbody><tfoot><tr><td colspan="2"><b>${r.length} bills</b></td><td class="r num"><b>${fmt2(tot)}</b></td><td colspan="3"></td></tr></tfoot>`;
+  $("#billTable").innerHTML=`<thead><tr><th>Month</th><th>Provider</th><th class="r">Amount (MVR)</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${r.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<tr><td class="num">${mLabel(b.period)} ${esc(b.period.slice(0,4))}</td><td><span class="dot" style="background:var(${p.c})"></span>${esc(p.n)}</td><td class="r num">${fmt2(b.amount)}</td><td class="num">${esc(sd(b.due))}</td><td>${b.paid?'<span class="bstat paid">Paid</span>':`<span class="bstat due">Due</span> <button class="btn bpay" type="button" data-t="${esc(b.id)}" aria-label="Mark ${esc(p.n)} ${mLabel(b.period)} bill paid">Mark paid</button>`}</td><td class="r"><button class="ib" data-x="${esc(b.id)}">Delete</button></td></tr>`}).join("")||'<tr><td colspan="6" class="mut">No bills yet. Add one above or paste a bill message.</td></tr>'}</tbody><tfoot><tr><td colspan="2"><b>${r.length} bills</b></td><td class="r num"><b>${fmt2(tot)}</b></td><td colspan="3"></td></tr></tfoot>`;
   const rs=billAll?r:r.slice(0,12);$("#billMore").hidden=r.length<=12;$("#billMore").textContent=billAll?"Show the latest 12 only":`Show all ${r.length} bills`;
-  $("#billList").innerHTML=(rs.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${mLabel(b.period)} ${esc(b.period.slice(2,4))}</span><small>Due ${esc(sd(b.due))}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b><button class="ib" data-t="${esc(b.id)}" style="color:${b.paid?"var(--pos)":"var(--neg)"}">${b.paid?"Paid":"Mark paid"}</button></div><button class="ib bl-x" data-x="${esc(b.id)}" aria-label="Delete ${esc(p.n)} ${mLabel(b.period)} bill">✕</button></li>`}).join("")||'<li class="mut">No bills yet.</li>')+`<li class="bl-t"><b>${r.length} bills</b><b class="num">MVR ${fmt2(tot)}</b></li>`;
+  $("#billList").innerHTML=(rs.map(b=>{const p=P[b.prov]||{n:b.prov,c:"--mut"};return`<li><span class="dot" style="background:var(${p.c})"></span><div class="bl-m"><b>${esc(p.n)}</b> <span class="mut">${mLabel(b.period)} ${esc(b.period.slice(2,4))}</span><small>Due ${esc(sd(b.due))}</small></div><div class="bl-r"><b class="num">${fmt2(b.amount)}</b>${b.paid?'<span class="bstat paid">Paid</span>':`<button class="btn bpay" type="button" data-t="${esc(b.id)}" aria-label="Mark ${esc(p.n)} ${mLabel(b.period)} bill paid">Mark paid</button>`}</div><button class="ib bl-x" data-x="${esc(b.id)}" aria-label="Delete ${esc(p.n)} ${mLabel(b.period)} bill">✕</button></li>`}).join("")||'<li class="mut">No bills yet.</li>')+`<li class="bl-t"><b>${r.length} bills</b><b class="num">MVR ${fmt2(tot)}</b></li>`;
   $("#provSel").innerHTML=[["all","All providers"],...Object.entries(P).map(([k,v])=>[k,v.n])].map(([k,n])=>`<option value="${k}"${provF===k?" selected":""}>${n}</option>`).join("")}
 var billAll=false;$("#billMore").onclick=()=>{billAll=!billAll;renderUtil()};
 $("#billList").onclick=e=>$("#billTable").onclick(e);$("#provSel").onchange=e=>{provF=e.target.value;renderUtil()};
 $("#billTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(sample)return toast("Sample bills can't be changed; add your own to replace them.");
-  if(b.dataset.t)mutate(s=>{const x=s.bills.find(y=>y.id===b.dataset.t);if(x)x.paid=!x.paid});
+  if(b.dataset.t){const id=b.dataset.t,bb=S.bills.find(y=>y.id===id);if(!bb)return;const nm=(P[bb.prov]||{n:bb.prov}).n;mutate(s=>{const x=s.bills.find(y=>y.id===id);if(x)x.paid=true});toast(`${nm} ${mLabel(bb.period)} marked paid`,()=>mutate(s=>{const x=s.bills.find(y=>y.id===id);if(x)x.paid=false}))}
   if(b.dataset.x){const i=S.bills.findIndex(y=>y.id===b.dataset.x),x=S.bills[i];mutate(s=>s.bills.splice(i,1));toast("Bill deleted",()=>mutate(s=>s.bills.splice(i,0,x)))}};
 let imports=[],impQ=null,loaded=false;
 function checkImports(){if(!loaded||!imports.length||saving||pending)return;const done=new Set(S.applied||[]),todo=imports.filter(d=>!done.has(d.id)&&(Array.isArray(d.bills)||d.accts));
@@ -824,8 +848,15 @@ async function sbClient(){if(SB)return SB;await loadSB();SB=window.supabase.crea
   SB.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")famNewPass()});return SB}
 const errMsg=e=>{const m=String(e&&(e.message||e.error_description)||e||"");return /Database error saving new user|profiles_username/i.test(m)?"That username is taken. Try another.":/Invalid login/i.test(m)?"That email and password don't match.":/already registered|already exists/i.test(m)?"There's already an account with that email. Sign in instead.":/Password should be/i.test(m)?"Use at least 8 characters for the password.":/rate limit|too many/i.test(m)?"Too many tries. Wait a few minutes and try again.":/fetch|network|offline/i.test(m)?"No internet connection. Connect and try again.":m.replace(/^.*?:\s*/,"")||"Something went wrong. Try again."};
 async function famStart(){lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Connecting…</p>`);
-  try{await sbClient();const{data}=await SB.auth.getSession();if(data.session){ME=data.session.user;return famHouse()}famSignIn()}
-  catch(e){lockView(`<h2 id="lockTitle">Household Ledger</h2><p style="margin:0">Family accounts need an internet connection to sign in.</p><button class="btn pri" type="button" id="fRetry">Try again</button><button class="lnk" type="button" id="fLocal">Use on this phone only, without an account</button>`);$("#fRetry").onclick=famStart;$("#fLocal").onclick=goLocal}}
+  try{await sbClient();const{data}=await SB.auth.getSession();if(data.session){ME=data.session.user;return famHouse()}if(!navigator.onLine&&cachedHid()&&offlineOpen(cachedHid()))return;famSignIn()}
+  catch(e){if(cachedHid()&&offlineOpen(cachedHid()))return;lockView(`<h2 id="lockTitle">Household Ledger</h2><p style="margin:0">Family accounts need an internet connection to sign in.</p><button class="btn pri" type="button" id="fRetry">Try again</button>`);$("#fRetry").onclick=famStart}}
+function cachedHid(){try{const h=localStorage.getItem("ledger.hid");return h&&localStorage.getItem("ledger.sbcache."+h)?h:null}catch(_){return null}}
+var offlineStart=false;
+function loadCache(hid){const c=JSON.parse(localStorage.getItem("ledger.sbcache."+hid)||"null");if(!c)return false;H={...(H||{}),id:hid,name:c.name};S=c.S;S.items=S.items||[];ACC=c.ACC||{};MEM=c.MEM||{};sample=false;
+  REMOTE={tx:new Map(S.tx.map(t=>[t.id,JSON.stringify(txRow(t))])),bills:new Map(S.bills.map(b=>[b.id,JSON.stringify(billRow(b))])),items:new Map(S.items.map(x=>[x.id,JSON.stringify(itemRow(x))])),accts:JSON.stringify(ACC)};pendApply();return true}
+function offlineOpen(hid){if(!loadCache(hid))return false;offlineStart=true;CUR={mode:"sb",id:hid,name:myName()};KEY=null;$("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=myName()+" · "+(H.name||"Household");month=curM;
+  note("Offline: showing your household as last saved. New entries stay on this phone and are sent when you're back online.");location.hash="#dashboard";render();return true}
+window.addEventListener("online",()=>{if(!offlineStart)return;const busy=!$("#qsheet").hidden||(document.activeElement&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName));if(busy){note("Back online. Your changes will be sent when you leave this form.");document.addEventListener("focusout",function f(){setTimeout(()=>{if($("#qsheet").hidden&&!(document.activeElement&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))){document.removeEventListener("focusout",f);location.reload()}},400)})}else location.reload()});
 function goLocal(){localStorage.setItem("ledger.localmode","1");showLock()}
 function famSignIn(msg){lockView(`<h2 id="lockTitle">Sign in</h2><p class="mut" style="margin:0">Sign in to your family's shared ledger.</p><form id="fF" style="display:grid;gap:12px"><label>Username or email<input id="fEmail" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input id="fPass" type="password" autocomplete="current-password" required></label><div class="err" id="fErr" aria-live="polite">${esc(msg||"")}</div><button class="btn pri" id="fGo">Sign in</button></form><button class="lnk" type="button" id="fNew">Create an account</button><button class="lnk" type="button" id="fForgot">Forgot password?</button><button class="lnk" type="button" id="fLocal" style="color:var(--mut)">Use on this phone only, without an account</button>`,"#fEmail");
   $("#fNew").onclick=famSignUp;$("#fForgot").onclick=famForgot;$("#fLocal").onclick=goLocal;
@@ -851,7 +882,7 @@ function famNewPass(){lockView(`<h2 id="lockTitle">Choose a new password</h2><fo
 const myName=()=>(ME&&ME.user_metadata&&(ME.user_metadata.name||ME.user_metadata.username))||(ME&&ME.email||"").split("@")[0]||"Me";
 async function famHouse(){lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Loading your household…</p>`);
   const{data,error}=await SB.from("members").select("household_id,role,display_name,households(name)").eq("user_id",ME.id);
-  if(error){lockView(`<h2 id="lockTitle">Household Ledger</h2><p>${esc(errMsg(error))}</p><button class="btn pri" id="hR" type="button">Try again</button>`);$("#hR").onclick=famHouse;return}
+  if(error){if(cachedHid())return enterHousehold(cachedHid());lockView(`<h2 id="lockTitle">Household Ledger</h2><p>${esc(errMsg(error))}</p><button class="btn pri" id="hR" type="button">Try again</button>`);$("#hR").onclick=famHouse;return}
   const want=localStorage.getItem("ledger.hid"),pick=data.find(m=>m.household_id===want)||(data.length===1?data[0]:null);
   if(pick)return enterHousehold(pick.household_id);
   lockView(`<h2 id="lockTitle">Hi ${esc(myName())}</h2>${data.length?`<p class="mut" style="margin:0">Choose a household</p>${data.map(m=>`<button class="pf" type="button" data-h="${esc(m.household_id)}"><span>${esc(m.households&&m.households.name||"Household")}</span><span class="mut">Open ›</span></button>`).join("")}`:`<p class="mut" style="margin:0">Join your family's household with the code they share, or start a new household.</p>`}
@@ -879,6 +910,7 @@ async function sbPush(){if(!H)return;const ups=[],upb=[],dt=[],db=[],upi=[],di=[
   const ids=new Set(S.tx.map(t=>String(t.id))),bids=new Set(S.bills.map(b=>String(b.id)));
   for(const k of REMOTE.tx.keys())if(!ids.has(k))dt.push(k);for(const k of REMOTE.bills.keys())if(!bids.has(k))db.push(k);
   const aj=JSON.stringify(ACC),jobs=[];
+  if(!SB||!navigator.onLine){if(ups.length||upb.length||upi.length||dt.length||db.length||di.length){pendSave({tx:ups,bills:upb,items:upi,dtx:dt,dbills:db,ditems:di});ups.forEach(x=>REMOTE.tx.set(x.id,JSON.stringify(x)));upb.forEach(x=>REMOTE.bills.set(x.id,JSON.stringify(x)));upi.forEach(x=>REMOTE.items.set(x.id,JSON.stringify(x)));dt.forEach(k=>REMOTE.tx.delete(k));db.forEach(k=>REMOTE.bills.delete(k));di.forEach(k=>REMOTE.items.delete(k));note("Offline: saved on this phone. It will be sent when you're back online.")}return}
   if(ups.length)jobs.push(SB.from("tx").upsert(ups).then(r=>{if(r.error)throw r.error;ups.forEach(x=>REMOTE.tx.set(x.id,JSON.stringify(x)))}));
   if(upb.length)jobs.push(SB.from("bills").upsert(upb,{onConflict:"id"}).then(r=>{if(r.error)throw r.error;upb.forEach(x=>REMOTE.bills.set(x.id,JSON.stringify(x)))}));
   if(dt.length)jobs.push(SB.from("tx").delete().in("id",dt).then(r=>{if(r.error)throw r.error;dt.forEach(k=>REMOTE.tx.delete(k))}));
@@ -910,9 +942,9 @@ function sbRefetch(now){clearTimeout(sbT);sbT=setTimeout(async()=>{if(saving||pe
 function sbStop(){if(sbChan&&SB){SB.removeChannel(sbChan);sbChan=null}H=null;MEM={}}
 async function enterHousehold(hid){H={id:hid};localStorage.setItem("ledger.hid",hid);lockView(`<h2 id="lockTitle">Household Ledger</h2><p class="mut" style="margin:0">Opening your household…</p>`);
   try{await sbLoad()}catch(e){const c=JSON.parse(localStorage.getItem("ledger.sbcache."+hid)||"null");if(!c){lockView(`<h2 id="lockTitle">Household Ledger</h2><p>${esc(errMsg(e))}</p><button class="btn pri" id="eR" type="button">Try again</button>`);$("#eR").onclick=()=>enterHousehold(hid);return}
-    S=c.S;ACC=c.ACC||{};MEM=c.MEM||{};H.name=c.name;sample=false;note("Offline: showing the last saved copy. Changes need internet.")}
+    loadCache(hid);offlineStart=true}
   CUR={mode:"sb",id:hid,name:myName()};KEY=null;$("#lock").hidden=true;$("#who").hidden=false;$("#whoName").textContent=myName()+" · "+(H.name||"Household");month=curM;
-  if(!S.tx.length&&!S.bills.length&&!S.items.length)note("Your household ledger is empty. Add income, expenses or bills, and everyone in the household will see them.");else note("");
+  if(offlineStart)note("Offline: showing your household as last saved. New entries stay on this phone and are sent when you're back online.");else if(!S.tx.length&&!S.bills.length&&!S.items.length)note("Your household ledger is empty. Add income, expenses or bills, and everyone in the household will see them.");else note("");
   if(sbChan)SB.removeChannel(sbChan);sbChan=SB.channel("h-"+hid).on("postgres_changes",{event:"*",schema:"public",table:"tx",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"bills",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"items",filter:"household_id=eq."+hid},()=>sbRefetch()).on("postgres_changes",{event:"*",schema:"public",table:"members",filter:"household_id=eq."+hid},()=>sbRefetch()).subscribe();
   location.hash="#dashboard";render();renderFam();setTimeout(takeShared,50)}
 function renderFam(){const box=$("#famBox");if(!CUR||CUR.mode!=="sb"||!H){box.hidden=true;return}$("#privNote").textContent="Everyone in your household sees and edits these bills. Nobody outside it can see them.";box.hidden=false;const admin=H.role==="admin";
@@ -963,8 +995,9 @@ $("#unpaid").addEventListener("click",e=>{if(e.target.closest("[data-owall]")){o
   const b=e.target.closest("[data-pay]"),c=e.target.closest("[data-cancel]");
   if(c){c.closest("form").hidden=true;return}if(!b)return;const f=b.closest(".unprow").nextElementSibling;f.hidden=!f.hidden;if(!f.hidden){const i=f.querySelector("[name=amt]");i.focus();i.select()}});
 $("#unpaid").addEventListener("submit",e=>{e.preventDefault();const f=e.target,k=f.dataset.k,amt=Math.round(parseFloat(f.amt.value)*100)/100,date=f.date.value;if(!(amt>0)||!date)return;
+  const bal=(credit().by.get(k)||{bal:0}).bal,over=Math.round((amt-bal)*100)/100,w=f.querySelector(".paywarn");if(over>0.005&&f.dataset.ok!==String(amt)){f.dataset.ok=String(amt);w.innerHTML=`That's MVR ${fmt2(over)} more than you owe ${esc(k)} (MVR ${fmt2(bal)}). Save again to keep the extra as credit, or change the amount.`;w.hidden=false;f.amt.focus();return}
   const id=uid();mutate(s=>s.tx.push({id,type:"pay",date,amount:amt,cat:"Payment",note:"Paid to "+k,paid:true}));
-  const left=credit().by.get(k);toast(`Paid ${fmt2(amt)} to ${k}${left&&left.bal>0.005?` · ${fmt2(left.bal)} still owed`:" · all paid"}`,()=>mutate(s=>{const i=s.tx.findIndex(x=>x.id===id);if(i>=0)s.tx.splice(i,1)}))});
+  const left=credit().by.get(k);toast(`Paid ${fmt2(amt)} to ${k}${left&&left.bal>0.005?` · ${fmt2(left.bal)} still owed`:left&&left.bal<-0.005?` · ${fmt2(-left.bal)} credit`:" · all paid"}`,()=>mutate(s=>{const i=s.tx.findIndex(x=>x.id===id);if(i>=0)s.tx.splice(i,1)}))});
 var owedAll=false;function goOwed(){const u=$("#unpaid");if(u.firstElementChild){u.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});const f=u.querySelector("button");if(f)f.focus({preventScroll:true})}}
 $("#kpis").addEventListener("click",e=>{if(e.target.closest(".k4"))goOwed()});$("#kpis").addEventListener("keydown",e=>{if(e.target.closest(".k4")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();goOwed()}});
 $("#cats").addEventListener("click",e=>{const r=e.target.closest(".catrow");if(r)openCat(r.dataset.cat)});
@@ -1009,7 +1042,7 @@ function itSyncTx(date,shop){if(!shop)return;const id="itx-"+date+"-"+shop.toLow
 $("#itShopSel").onchange=()=>{const v=$("#itShopSel").value;$("#itName").value="";$("#itNameNewL").hidden=true;if(v==="__new"){$("#itShop").value="";$("#itShopNewL").hidden=false;itChips();$("#itShop").focus()}else{$("#itShopNewL").hidden=true;$("#itShop").value=v;itChips()}};
 $("#itShop").onchange=itChips;
 $("#itNameSel").onchange=()=>{const v=$("#itNameSel").value;if(v==="__new"){$("#itName").value="";$("#itNameNewL").hidden=false;$("#itName").focus()}else{$("#itNameNewL").hidden=true;if(v){pickItem(v);$("#itQty").focus();$("#itQty").select()}else $("#itName").value=""}};
-try{$("#itToTx").checked=localStorage.getItem("ledger.itToTx")!=="0"}catch(_){$("#itToTx").checked=true}
+try{$("#itToTx").checked=localStorage.getItem("ledger.itToTx")==="1"}catch(_){$("#itToTx").checked=false}
 $("#itToTx").onchange=()=>{try{localStorage.setItem("ledger.itToTx",$("#itToTx").checked?"1":"0")}catch(_){}};
 ["itScope","itShopF"].forEach(k=>$("#"+k).onchange=renderItems);$("#itQ").oninput=renderItems;$("#itMore").onclick=()=>{itAll=!itAll;renderItems()};
 const itCalc=()=>{const q=parseFloat($("#itQty").value),p=parseFloat($("#itPrice").value);if(q>=0&&p>=0)$("#itTotal").value=(Math.round(q*p*100)/100).toFixed(2)};$("#itQty").oninput=itCalc;$("#itPrice").oninput=itCalc;
